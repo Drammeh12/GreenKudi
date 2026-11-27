@@ -1,0 +1,132 @@
+{
+ "n_countries": 164,
+ "survey_years": [
+  2021,
+  2026
+ ],
+ "honesty_check": [
+  {
+   "sign": "energy_mgmt",
+   "label": "Energy-saving measures",
+   "r2_conditions": -0.0477648631123885,
+   "r2_sd": 0.09919051852136858,
+   "rho_outages": -0.23086636629796584,
+   "agrees_with_others": 0.6578586741296797,
+   "kept": true,
+   "why": "Mostly a choice firms make, and it agrees with other green practices once conditions are removed.",
+   "n": 162
+  },
+  {
+   "sign": "co2_monitor",
+   "label": "Monitors its CO2",
+   "r2_conditions": -0.06191135617679107,
+   "r2_sd": 0.0992823100588689,
+   "rho_outages": -0.07930661450036465,
+   "agrees_with_others": 0.6578586741296797,
+   "kept": true,
+   "why": "Mostly a choice firms make, and it agrees with other green practices once conditions are removed.",
+   "n": 162
+  },
+  {
+   "sign": "generator",
+   "label": "Owns a generator",
+   "r2_conditions": 0.47637448965583296,
+   "r2_sd": 0.0865432084455038,
+   "rho_outages": 0.7574375564864811,
+   "agrees_with_others": 0.03531947143576911,
+   "kept": false,
+   "why": "Largely explained by the conditions firms face (power outages), so it measures the grid, not care.",
+   "n": 162
+  }
+ ],
+ "green_signs_kept": [
+  "energy_mgmt",
+  "co2_monitor"
+ ],
+ "finance_model": {
+  "r2": 0.4095606898644263,
+  "r2_sd": 0.1466904169356095,
+  "mae": 11.77519758393183,
+  "mae_baseline": 16.442763749132546,
+  "n": 164
+ },
+ "drivers": [
+  {
+   "driver": "invests",
+   "label": "Buys equipment or buildings",
+   "importance": 1.1314883278966303,
+   "importance_sd": 0.8614859585351443,
+   "direction": "more access"
+  },
+  {
+   "driver": "website",
+   "label": "Has a website",
+   "importance": 1.0071402457584204,
+   "importance_sd": 0.5268876604949685,
+   "direction": "more access"
+  },
+  {
+   "driver": "manager_experience",
+   "label": "Manager's experience",
+   "importance": 0.8308999956749805,
+   "importance_sd": 0.3980507437776664,
+   "direction": "more access"
+  },
+  {
+   "driver": "women_workers",
+   "label": "Women in the workforce",
+   "importance": 0.6200723802007769,
+   "importance_sd": 0.6014036511005583,
+   "direction": "more access"
+  },
+  {
+   "driver": "women_owned",
+   "label": "Women among owners",
+   "importance": 0.3010374456872248,
+   "importance_sd": 0.3395605530481934,
+   "direction": "more access"
+  },
+  {
+   "driver": "firm_size",
+   "label": "Firm size (workers)",
+   "importance": 0.28197875708025,
+   "importance_sd": 0.23751506186275043,
+   "direction": "more access"
+  },
+  {
+   "driver": "foreign_owned",
+   "label": "Foreign owned",
+   "importance": 0.2784913061764178,
+   "importance_sd": 0.23312325831162536,
+   "direction": "less access"
+  },
+  {
+   "driver": "exporter",
+   "label": "Exports",
+   "importance": 0.21085721469308413,
+   "importance_sd": 0.29285977957797343,
+   "direction": "more access"
+  },
+  {
+   "driver": "registered_at_start",
+   "label": "Registered from the start",
+   "importance": 0.18110729876935489,
+   "importance_sd": 0.4166323491123454,
+   "direction": "more access"
+  },
+  {
+   "driver": "branches_per_100k",
+   "label": "Bank branches per adult",
+   "importance": 0.137932249320039,
+   "importance_sd": 0.2134186925290462,
+   "direction": "more access"
+  }
+ ],
+ "green_finance_link": {
+  "n": 162,
+  "rho": 0.41826226558237745,
+  "p": 3.052197620317187e-08,
+  "rho_partial": 0.4010395717517617,
+  "p_partial": 1.2327566197131998e-07
+ }
+}
