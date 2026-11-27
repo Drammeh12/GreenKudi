@@ -64,8 +64,8 @@ data/processed/    cleaned tables and model outputs
 src/greenkudi/     loading, cleaning and models
 notebooks/         the analysis, with outputs
 docs/figures/      charts for the slides
-```
 web/               the website
+```
 
 ## Team
 
