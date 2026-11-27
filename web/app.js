@@ -161,8 +161,8 @@
   }
   const TEAM = [
     { name: "Drammeh Saleem Bashir", role: "Team lead, data and engineering" },
-    { name: "Tajuddin", role: "Team member" },
-    { name: "Third team member", role: "Team member" },
+    { name: "Tajudeen Rilwan", role: "Team member" },
+    { name: "Jennifer Madu", role: "Team member" },
   ];
 
   function dataPage() {

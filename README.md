@@ -69,4 +69,8 @@ web/               the website
 
 ## Team
 
-Built by **Team Bash Wolves** for the 10Alytics hackathon: Drammeh Saleem Bashir, Tajuddin, and team.
+Built by **Team Bash Wolves** for the 10Alytics hackathon:
+
+- Drammeh Saleem Bashir (team lead)
+- Tajudeen Rilwan
+- Jennifer Madu
