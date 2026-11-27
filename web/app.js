@@ -1,0 +1,487 @@
+/*
+ * GreenKudi: the lender dashboard, the field-agent screen, and the public pages.
+ * Plain JavaScript, no outside code. Everything shown comes from data/greenkudi.json,
+ * which tools/export_web.py writes from the trained models.
+ */
+(() => {
+  "use strict";
+  const root = document.getElementById("root");
+  let D = null;
+
+  // ---------- helpers ----------
+  function h(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k === "html") n.innerHTML = v; // only ever our own static markup
+      else if (k === "style") n.setAttribute("style", v);
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) n.append(kid instanceof Node ? kid : String(kid));
+    return n;
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs, ...kids) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) n.setAttribute(k, v);
+    for (const kid of kids.flat()) if (kid) n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return n;
+  }
+  const fmt = (v, d = 0) => (v === null || v === undefined ? "n/a" : Number(v).toFixed(d));
+  const pct = (v) => (v === null || v === undefined ? "n/a" : `${Math.round(v)}%`);
+  const store = {
+    get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+  };
+  const tip = h("div", { class: "tip", role: "tooltip" });
+  document.body.append(tip);
+  function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = `${Math.min(e.clientX + 14, innerWidth - 260)}px`; tip.style.top = `${e.clientY + 14}px`; }
+  const hideTip = () => { tip.style.display = "none"; };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  const SEG = {
+    "Green but excluded": { cls: "seg-gbe", color: "#23a201", short: "Green, excluded" },
+    "Green and served": { cls: "seg-gs", color: "#2f7fa8", short: "Green, served" },
+    "Served, not yet green": { cls: "seg-sng", color: "#c99a2e", short: "Served, not green" },
+    "Needs inclusion first": { cls: "seg-nif", color: "#a4b0a8", short: "Inclusion first" },
+    "No green data": { cls: "seg-nif", color: "#d7ded9", short: "No data" },
+  };
+  const segPill = (sname) => h("span", { class: `pill ${SEG[sname]?.cls || "seg-nif"}`, text: sname });
+  const byIso = (iso) => D.countries.find((c) => c.iso3 === iso);
+
+  // ---------- the leaves (our own drawings) ----------
+  const LEAF = "M0 0C-18-22-20-58 0-86C20-58 18-22 0 0Z";
+  function plantArt() {
+    return `<svg viewBox="0 0 420 400" aria-hidden="true">
+      <ellipse cx="215" cy="372" rx="150" ry="16" fill="#e2efdc"/>
+      <path d="M150 300h130l-14 70a12 12 0 0 1-12 10h-78a12 12 0 0 1-12-10Z" fill="#0b3b12"/>
+      <rect x="140" y="288" width="150" height="22" rx="8" fill="#12501a"/>
+      <g class="sway"><path d="M215 292C212 220 206 160 214 92" stroke="#2b7a1a" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <g transform="translate(214 96) rotate(6)"><path d="${LEAF}" fill="#23a201"/><path d="M0 0V-80" stroke="#bfe6ae" stroke-width="2.5"/></g></g>
+      <g class="sway s2"><path d="M212 262C190 230 160 214 130 206" stroke="#2b7a1a" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <g transform="translate(132 206) rotate(-62)"><path d="${LEAF}" fill="#3fc21a"/><path d="M0 0V-78" stroke="#d3f0c4" stroke-width="2.5"/></g></g>
+      <g class="sway s3"><path d="M216 240C240 206 274 190 304 184" stroke="#2b7a1a" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <g transform="translate(302 184) rotate(64)"><path d="${LEAF}" fill="#1a8a01"/><path d="M0 0V-80" stroke="#bfe6ae" stroke-width="2.5"/></g></g>
+      <g class="sway s2"><path d="M214 200C196 170 178 158 160 150" stroke="#2b7a1a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <g transform="translate(162 150) rotate(-40) scale(.7)"><path d="${LEAF}" fill="#23a201"/></g></g>
+      <g class="sway"><path d="M215 170C232 146 250 136 268 132" stroke="#2b7a1a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <g transform="translate(266 132) rotate(48) scale(.7)"><path d="${LEAF}" fill="#3fc21a"/></g></g>
+      <g transform="translate(330 70)"><circle r="30" fill="#f7efdc"/><text x="0" y="10" text-anchor="middle" font-family="Georgia,serif" font-size="30" font-weight="700" fill="#b8872a">₦</text></g>
+      <g class="drift" transform="translate(70 110) rotate(-30) scale(.42)"><path d="${LEAF}" fill="#8de06b"/></g>
+      <g class="drift" transform="translate(360 250) rotate(40) scale(.34)"><path d="${LEAF}" fill="#3fc21a"/></g>
+    </svg>`;
+  }
+  const leafDeco = () => `<svg viewBox="-100 -200 200 220" aria-hidden="true"><g transform="rotate(-20)"><path d="${LEAF}" transform="scale(2.2)" fill="#8de06b"/></g><g transform="translate(60 -20) rotate(30) scale(1.3)"><path d="${LEAF}" fill="#8de06b"/></g></svg>`;
+
+  // ---------- accounts (prototype: stored in this browser only) ----------
+  const users = () => store.get("gk_users", {});
+  const session = () => store.get("gk_session", null);
+  async function hashPw(email, pw) {
+    const data = new TextEncoder().encode(`greenkudi:${email}:${pw}`);
+    if (crypto?.subtle) {
+      const b = await crypto.subtle.digest("SHA-256", data);
+      return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    }
+    return btoa(String.fromCharCode(...data));
+  }
+  function signOut() { store.set("gk_session", null); location.hash = "#/"; }
+
+  // ---------- public pages ----------
+  const topbar = (on) => h("header", { class: "top" }, h("div", { class: "wrap" },
+    h("a", { class: "logo", href: "#/", "aria-label": "GreenKudi home" }, h("img", { src: "assets/greenkudi-wordmark.png", alt: "GreenKudi" })),
+    h("nav", { "aria-label": "Main" },
+      [["#/about", "About"], ["#/data", "Our data"], ["#/dashboard", "Dashboard"], ["#/agent", "Field screen"]].map(([href, t]) => h("a", { href, class: on === href ? "on" : null, text: t })),
+      session() ? h("a", { href: "#/dashboard", class: "btn small", style: "color:#fff", text: "Open dashboard" }) : h("a", { href: "#/signin", class: "btn small", style: "color:#fff", text: "Sign in" }))));
+  const footer = () => h("footer", { class: "foot" }, h("div", { class: "wrap" },
+    h("img", { src: "assets/greenkudi-wordmark.png", alt: "GreenKudi" }),
+    h("span", { text: "Green Finance Intelligence. Built by Team Bash Wolves." }), h("span", { class: "sp" }),
+    h("a", { href: "#/about", text: "About" }), h("a", { href: "#/data", text: "Our data" }),
+    h("a", { href: "#", "data-tour": "", text: "Watch the video" })));
+
+  function landing() {
+    const n = byIso("NGA");
+    root.replaceChildren(topbar("#/"),
+      h("section", { class: "hero" }, h("div", { class: "wrap" },
+        h("div", {},
+          h("p", { class: "pill seg-gbe", text: "Green finance for Nigeria" }),
+          h("h1", { class: "mt", style: "margin-top:16px", text: "Find the green businesses that lenders leave behind." }),
+          h("p", { class: "lead", text: "Banks ask one question: can this business repay? GreenKudi asks a second: does it use resources well? Our models, trained on World Bank and IMF data, show lenders where careful, low-waste businesses are being left out, and help them lend there first." }),
+          h("div", { class: "btns" },
+            h("a", { class: "btn leaf", href: session() ? "#/dashboard" : "#/signin", text: "Open the dashboard" }),
+            h("button", { class: "btn ghost", type: "button", "data-tour": "" }, "▶ Watch how it works"))),
+        h("div", { class: "art", html: plantArt() }))),
+      h("section", { class: "band" }, h("div", { class: "wrap" },
+        h("h2", { text: "Nigerian firms bank, rarely borrow, and already save energy." }),
+        h("p", { class: "sub", text: `From the World Bank Enterprise Survey of Nigeria, ${n.survey_year}: ${(1043).toLocaleString()} formal firms interviewed.` }),
+        h("div", { class: "stats" },
+          h("div", { class: "stat" }, h("b", { text: pct(n.firm_account) }), h("span", { text: "have a bank account" })),
+          h("div", { class: "stat" }, h("b", { text: pct(n.firm_credit) }), h("span", { text: "have a bank loan or credit line" })),
+          h("div", { class: "stat hi" }, h("b", { text: pct(n.energy_mgmt) }), h("span", { text: "adopted energy-saving measures, more than in Kenya, Ghana or Zambia" }))),
+        h("p", { class: "src", text: "Source: World Bank Enterprise Surveys, Nigeria 2025 (formal firms with 5 or more workers)." }))),
+      h("section", { class: "section" }, h("div", { class: "wrap" },
+        h("h2", { class: "big", text: "How GreenKudi works" }),
+        h("p", { class: "intro", text: "Three parts: a model that learns from real data, a dashboard that tells lenders where to go, and a short screen that turns the findings into a decision about one trader." }),
+        h("div", { class: "steps" },
+          h("div", { class: "step" }, h("div", { class: "n", text: "1" }), h("h3", { text: "The model" }), h("p", { text: `Trained on ${D.n_countries} economies (World Bank Enterprise Surveys ${D.survey_years[0]} to ${D.survey_years[1]}), with Nigeria 2025 at the centre. It scores finance access and green practice, and an honesty check throws out "green" signs that only reflect the grid.` })),
+          h("div", { class: "step" }, h("div", { class: "n", text: "2" }), h("h3", { text: "The dashboard" }), h("p", { text: "Where exclusion is worst, what drives it, and a ranked list of green-but-excluded markets for lenders to enter first." })),
+          h("div", { class: "step" }, h("div", { class: "n", text: "3" }), h("h3", { text: "The field screen" }), h("p", { text: "A loan officer asks a trader a few questions and gets two scores and a recommendation, such as a green loan for crates or a solar freezer." }))))),
+      footer());
+  }
+
+  function aboutPage() {
+    root.replaceChildren(topbar("#/about"), h("main", { class: "page" },
+      h("h1", { text: "About GreenKudi" }),
+      h("p", { class: "lead", text: "Kudi means money in Hausa. GreenKudi is money that grows a business without wasting what the business, and the country, depend on." }),
+      h("h2", { text: "The problem" }),
+      h("p", { text: "Millions of small businesses in Nigeria cannot get formal credit. When lenders do lend, they ask only whether a business can repay. They never ask whether it wastes food, fuel and materials, or uses them well. So careful businesses, the trader who reuses crates, the shop that saves energy, look small on paper and are turned away, while wasteful ones keep receiving money." }),
+      h("p", { text: "This is the question the hackathon's Finance track asks under SDG 12, Responsible Consumption and Production: how can financial technology expand access to finance and support business growth while encouraging resource-efficient production and sustainable investment?" }),
+      h("h2", { text: "What we found" }),
+      h("ul", {},
+        h("li", { text: "Nearly every formal Nigerian firm has a bank account (94%), but only 21% have a bank loan or credit line, and about 5% use banks to finance investment." }),
+        h("li", { text: "41% of Nigerian firms adopted energy-saving measures in the last three years, more than in Kenya (31%), Zambia (24%) or Ghana (12%)." }),
+        h("li", { text: `Across ${D.link.n} economies, where more firms get credit, more firms save energy (Spearman ${D.link.rho}), even after removing power and weather conditions (${D.link.rho_partial}). That is a correlation, not proof of cause, but it is the case for green lending.` }),
+        h("li", { text: "Owning a generator is not a green sign: about half of it is explained by power outages alone. Our honesty check removes it." }),
+        h("li", { text: "So Nigeria is \"green but excluded\": Green Score 79, Finance Score 26." })),
+      h("h2", { text: "How it works" }),
+      h("p", { text: "The model scores each economy on finance access and on green practice, using only the green signs that pass the honesty check. The dashboard shows lenders where the green-but-excluded are and what holds them back. The field screen lets a loan officer score one trader in a few minutes, with rules built from what the model found." }),
+      h("p", {}, "The full method, every source and every limit are on ", h("a", { href: "#/data", text: "Our data" }), "."),
+      h("h2", { text: "What comes next" }),
+      h("ul", {},
+        h("li", { text: "A model of individual people, trained on the World Bank's Global Findex 2025 survey of Nigerian adults, to show which groups are excluded within Nigeria." }),
+        h("li", { text: "Business-level Enterprise Survey data, to score individual firms, not only countries." }),
+        h("li", { text: "A trader app that records sales and spoilage, forecasts demand, and builds a green credit history." }),
+        h("li", { text: "Green asset loans with partner lenders: solar freezers, reusable crates, efficient stoves." })),
+      h("h2", { text: "The team" }),
+      h("p", { text: "GreenKudi was built by Team Bash Wolves for the 10Alytics hackathon." }),
+      h("div", { class: "team" }, TEAM.map((m) => h("div", {}, h("b", { text: m.name }), h("span", { class: "muted small", text: m.role })))),
+      h("p", { class: "mt", style: "margin-top:24px" }, h("button", { class: "btn ghost", type: "button", "data-tour": "" }, "▶ Watch the video"))), footer());
+  }
+  const TEAM = [
+    { name: "Drammeh Saleem Bashir", role: "Team lead, data and engineering" },
+    { name: "Tajuddin", role: "Team member" },
+    { name: "Third team member", role: "Team member" },
+  ];
+
+  function dataPage() {
+    const kept = D.honesty.filter((x) => x.kept), dropped = D.honesty.filter((x) => !x.kept);
+    root.replaceChildren(topbar("#/data"), h("main", { class: "page" },
+      h("h1", { text: "How we got our data" }),
+      h("p", { class: "lead", text: "Everything in GreenKudi comes from public data published by the World Bank and the IMF. Nothing is made up. This page lists every source, how we cleaned it, what we trained, and what we do not claim." }),
+      h("h2", { text: "1. The sources" }),
+      h("div", { class: "scroll" }, h("table", { class: "t" },
+        h("thead", {}, h("tr", {}, h("th", { text: "Source" }), h("th", { text: "What it measures" }), h("th", { text: "How we use it" }))),
+        h("tbody", {},
+          h("tr", {}, h("td", {}, h("b", { text: "World Bank Enterprise Survey, Nigeria 2025" }), h("div", { class: "tiny muted", text: "1,043 formal Nigerian firms" })), h("td", { text: "Bank accounts, loans and credit lines, collateral, power outages, generators, energy-saving measures, CO2 monitoring" }), h("td", { text: "The centre of the Nigeria story: Nigeria's Finance Score and Green Score." })),
+          h("tr", {}, h("td", {}, h("b", { text: "World Bank Enterprise Surveys, all economies" }), h("div", { class: "tiny muted", text: `${D.n_countries} economies, surveys ${D.survey_years[0]} to ${D.survey_years[1]}` })), h("td", { text: "The same questions, asked the same way in every country" }), h("td", { text: "What the models learn from, so Nigeria is compared fairly with the world." })),
+          h("tr", {}, h("td", {}, h("b", { text: "IMF Financial Access Survey" }), h("div", { class: "tiny muted", text: "195 economies, latest year 2015 to 2025" })), h("td", { text: "Bank branches, ATMs, mobile money accounts and borrowers per adult" }), h("td", { text: "How much finance each country's system supplies; inputs to the Finance model." })),
+          h("tr", {}, h("td", {}, h("b", { text: "World Bank Global Findex 2025" }), h("div", { class: "tiny muted", text: "Report, Table B.1; 1,000 Nigerian adults interviewed in 2024" })), h("td", { text: "Adults with an account, who saved, borrowed formally, own a phone, use the internet" }), h("td", { text: "The people side: 63% of Nigerian adults have an account, only 9% borrowed formally. Also why the unbanked stay out." }))))),
+      h("p", { class: "small muted", text: "The Enterprise Survey data was downloaded from enterprisesurveys.org (Formal sector indicators, custom query, 27 November 2026); the IMF data from data.imf.org; the Findex report from the World Bank. The raw files are in the project's GitHub repository, unchanged." }),
+      h("h2", { text: "2. How we cleaned it" }),
+      h("ol", {},
+        h("li", { text: "The Enterprise Survey table gives each indicator three rows (value, standard error, number of firms). We kept the value and the number of firms; answers marked \"...\" (not asked) became missing." }),
+        h("li", { text: "Country names differ between sources, so every source was joined on ISO country codes." }),
+        h("li", { text: "For each IMF series we took the latest year from 2015 to 2025, measured per adult, so countries compare fairly." }),
+        h("li", { text: `We kept the latest survey wave (${D.survey_years[0]} to ${D.survey_years[1]}), the one that asked about energy and emissions, so every country answers the same questions.` })),
+      h("h2", { text: "3. The honesty check" }),
+      h("p", { text: "A survey answer can look green while only measuring the conditions a firm lives in. Where the grid fails, almost every firm owns a generator, careful or not. So every green sign had to pass two tests: conditions alone (power outages, electricity problems, weather damage) must not explain it, and it must agree with the other green practices once conditions are removed." }),
+      h("div", { class: "scroll" }, h("table", { class: "t" },
+        h("thead", {}, h("tr", {}, h("th", { text: "Sign" }), h("th", { text: "Explained by conditions" }), h("th", { text: "Agrees with other green signs" }), h("th", { text: "Decision" }))),
+        h("tbody", {}, D.honesty.map((x) => h("tr", {}, h("td", { text: x.label }), h("td", { class: "num", text: `R² ${fmt(Math.max(0, x.r2_conditions), 2)}` }), h("td", { class: "num", text: fmt(x.agrees_with_others, 2) }), h("td", {}, h("span", { class: x.kept ? "ok" : "no", text: x.kept ? "Kept" : "Removed" }), h("div", { class: "tiny muted", text: x.why }))))))),
+      h("p", { text: `Kept: ${kept.map((x) => x.label).join(", ")}. Removed: ${dropped.map((x) => x.label).join(", ")}.` }),
+      h("h2", { text: "4. The models" }),
+      h("ul", {},
+        h("li", {}, h("b", { text: "Green Score: " }), "for each economy, the average percentile of the green signs that passed the honesty check (energy-saving measures, CO2 monitoring)."),
+        h("li", {}, h("b", { text: "Finance Score: " }), "the percentile of firms with a bank loan or credit line."),
+        h("li", {}, h("b", { text: "Finance model: " }), `gradient-boosted trees learning what goes with firms getting credit, from 20 conditions and firm characteristics. Tested on economies it had not seen (5-fold cross-validation, repeated 5 times): R² ${D.model.r2} (spread ${D.model.r2_sd}), average error ${D.model.mae} points against ${D.model.mae_baseline} for always guessing the average, ${Math.round((1 - D.model.mae / D.model.mae_baseline) * 100)}% better. Other measures of credit were left out on purpose, so the model cannot score well by repeating its answer.`),
+        h("li", {}, h("b", { text: "Segments: " }), "both scores split at 50 give four groups. Opportunity is the average of the Green Score and 100 minus the Finance Score.")),
+      h("h2", { text: "5. What we do not claim" }),
+      h("ul", {},
+        h("li", { text: "The Enterprise Surveys cover formal firms with 5 or more workers. Informal traders are not in them; the Findex survey of adults and the field screen are how GreenKudi reaches them." }),
+        h("li", { text: "Our scores rank economies. They tell lenders where to look; the field screen, not the country score, is for one business, and it is a first screen, not a credit decision." }),
+        h("li", { text: "Patterns across countries are correlations, not proof of cause." }),
+        h("li", { text: "The field screen's rules follow the model's findings; they have not yet been tested against real loan repayments." })),
+      h("p", {}, "The code, the raw data and the analysis notebook with every chart are in the project's GitHub repository.")), footer());
+  }
+
+  // ---------- sign in ----------
+  function authPage(mode) {
+    const err = h("p", { class: "err", role: "alert" });
+    const f = h("form", { class: "form" },
+      mode === "up" ? h("label", { class: "f" }, "Your name", h("input", { class: "in", name: "name", required: true, autocomplete: "name" })) : null,
+      mode === "up" ? h("label", { class: "f" }, "Organisation", h("input", { class: "in", name: "org", placeholder: "Bank, fintech, cooperative or NGO", autocomplete: "organization" })) : null,
+      h("label", { class: "f" }, "Work email", h("input", { class: "in", name: "email", type: "email", required: true, autocomplete: "email" })),
+      h("label", { class: "f" }, "Password", h("input", { class: "in", name: "password", type: "password", required: true, minlength: 8, autocomplete: mode === "up" ? "new-password" : "current-password" }), mode === "up" ? h("small", { text: "At least 8 characters." }) : null),
+      err, h("button", { class: "btn leaf", type: "submit" }, mode === "up" ? "Create account" : "Sign in"));
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const d = Object.fromEntries(new FormData(f)); const email = d.email.trim().toLowerCase();
+      const all = users(); const hash = await hashPw(email, d.password);
+      if (mode === "up") {
+        if (all[email]) { err.textContent = "An account with this email already exists. Sign in instead."; return; }
+        all[email] = { name: d.name.trim(), org: (d.org || "").trim(), hash }; store.set("gk_users", all);
+      } else if (!all[email] || all[email].hash !== hash) { err.textContent = "Email or password is not right."; return; }
+      store.set("gk_session", { email, name: all[email].name, org: all[email].org });
+      location.hash = "#/dashboard";
+    });
+    root.replaceChildren(h("div", { class: "auth" },
+      h("div", { class: "side-art" },
+        h("a", { href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi", style: "height:38px" })),
+        h("div", {}, h("h2", { text: "Lend to the businesses that waste less." }), h("p", { text: "The dashboard shows where green businesses are being left out of finance, and what holds them back." })),
+        h("div", { html: plantArt() })),
+      h("div", { class: "pane" }, h("div", { class: "box" },
+        h("a", { href: "#/" }, h("img", { src: "assets/greenkudi-wordmark.png", alt: "GreenKudi" })),
+        h("h1", { text: mode === "up" ? "Create your account" : "Sign in" }),
+        h("p", { class: "muted", text: mode === "up" ? "For lenders, fintechs, cooperatives and NGOs." : "Welcome back." }),
+        f,
+        h("p", { class: "small", style: "margin-top:14px" }, mode === "up" ? "Already have an account? " : "New here? ", h("a", { href: mode === "up" ? "#/signin" : "#/signup", text: mode === "up" ? "Sign in" : "Create an account" })),
+        h("div", { class: "demo" }, h("button", { class: "btn ghost", type: "button", onclick: () => { store.set("gk_session", { email: "demo@greenkudi.ng", name: "Demo lender", org: "Demo microfinance bank" }); location.hash = "#/dashboard"; } }, "Explore with the demo account"),
+          h("p", { class: "tiny muted", style: "margin-top:10px", text: "Prototype: accounts are kept in this browser only. Do not use a real password you use elsewhere." }))))));
+  }
+
+  // ---------- the app shell ----------
+  function shell(active, content, title, sub, extra) {
+    const me = session();
+    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/method", "Method"]];
+    root.replaceChildren(h("div", { class: "app" },
+      h("aside", { class: "side" },
+        h("a", { class: "logo", href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" })),
+        nav.map(([href, t]) => h("a", { class: `nav${active === href ? " on" : ""}`, href, text: t })),
+        h("a", { class: "nav", href: "#", "data-tour": "", text: "▶ Video" }),
+        h("a", { class: "nav", href: "#/about", text: "About" }),
+        h("div", { class: "leafdeco", html: leafDeco() }),
+        h("div", { class: "me" }, h("b", { text: me.name }), me.org || me.email, h("br"), h("button", { type: "button", onclick: signOut }, "Sign out"))),
+      h("main", { class: "main" }, h("div", { class: "pagehead" }, h("div", {}, h("h1", { text: title }), sub ? h("p", { text: sub }) : null), extra || null), content)));
+  }
+
+  let SEL = "NGA", REGION = "ssa";
+  function countrySelect(onchange) {
+    const sel = h("select", { class: "in", "aria-label": "Country" }, [...D.countries].sort((a, b) => a.country.localeCompare(b.country)).map((c) => h("option", { value: c.iso3, selected: c.iso3 === SEL ? true : null, text: `${c.country} (${c.survey_year})` })));
+    sel.addEventListener("change", () => { SEL = sel.value; onchange(); });
+    return sel;
+  }
+
+  function scoreCard(label, value, cls, note) {
+    return h("div", { class: `score ${cls || ""}` }, h("div", { class: "lab", text: label }), h("b", {}, value === null ? "n/a" : String(Math.round(value)), h("small", { text: " /100" })),
+      h("div", { class: "bar" }, h("i", { style: `width:${value || 0}%` })), note ? h("div", { class: "note", text: note }) : null);
+  }
+
+  function dashboard() {
+    const c = byIso(SEL);
+    const content = h("div", { class: "grid" },
+      h("div", { class: "toolbar" }, countrySelect(dashboard),
+        h("span", { class: "muted small", text: `World Bank Enterprise Survey ${c.survey_year}, ${fmt(c.n_firms)} firms answered about credit` })),
+      h("div", { class: "grid g4" },
+        scoreCard("Green Score", c.green_score, "", "Energy-saving measures and CO2 monitoring, as a percentile"),
+        scoreCard("Finance Score", c.finance_score, "fin", "Firms with a bank loan or credit line, as a percentile"),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Segment" }), h("div", { style: "margin:10px 0 8px" }, segPill(c.segment)), h("div", { class: "note", text: segNote(c.segment) })),
+        scoreCard("Opportunity", c.opportunity, "", "Green and under-served: higher means a stronger case for green lending")),
+      h("div", { class: "grid g2" },
+        h("div", { class: "card" }, h("h2", { text: "Africa at a glance" }), h("p", { class: "sub", text: "Each square is a country, coloured by its segment. Tap one to open it." }), tileMap(), legend()),
+        h("div", { class: "card" }, h("h2", { text: "Green against finance" }), h("p", { class: "sub", text: `${D.n_countries} economies. Top left: green but excluded.` }), regionTabs(dashboard), scatter(), legend())),
+      h("div", { class: "grid g2" },
+        h("div", { class: "card" }, h("h2", { text: `${c.country}: firms` }), h("p", { class: "sub", text: "Share of formal firms (World Bank Enterprise Surveys)." }),
+          h("div", { class: "hbars" },
+            hbar("Have a bank account", c.firm_account, "blue"), hbar("Have a bank loan or credit line", c.firm_credit, "gold"), hbar("Use banks to finance investment", c.firm_bank_invest, "gold"),
+            hbar("Say finance is a major obstacle", c.finance_constraint, "grey"), hbar("Adopted energy-saving measures", c.energy_mgmt), hbar("Monitor their CO2", c.co2_monitor),
+            hbar("Own a generator (not counted as green)", c.generator, "grey"))),
+        h("div", { class: "card" }, h("h2", { text: `${c.country}: people and the system` }), h("p", { class: "sub", text: "Adults 15+ (World Bank Global Findex 2025) and the finance system (IMF)." }),
+          h("div", { class: "hbars" },
+            hbar("Adults with an account", c.adult_account, "blue"), hbar("Adults who borrowed formally", c.adult_borrowed_formally, "gold"), hbar("Adults who saved formally", c.adult_saved_formally),
+            hbar("Adults who own a phone", c.adult_phone, "grey"), hbar("Adults who use the internet", c.adult_internet, "grey")),
+          h("p", { class: "small muted", style: "margin-top:14px", text: `Bank branches per 100,000 adults: ${fmt(c.branches_per_100k, 1)}. ATMs: ${fmt(c.atms_per_100k, 1)}. Power outages per month: ${fmt(c.outages_month, 1)}.` }),
+          c.iso3 === "NGA" ? h("div", { class: "callout gold" }, h("b", { text: "Why Nigerian adults without an account stay out: " }), D.nigeria_barriers.map((b) => `${b.reason.toLowerCase()} (${b.share}%)`).join(", "), h("div", { class: "tiny muted", text: "Global Findex 2025 report, World Bank" })) : null)));
+    shell("#/dashboard", content, "Dashboard", "Where green businesses are being left out of finance, and why.");
+  }
+  function segNote(sg) {
+    return { "Green but excluded": "Firms here save resources but rarely get credit. Lend here first.", "Green and served": "Green and already reached by lenders.", "Served, not yet green": "Firms get credit; lenders can reward greener practice.", "Needs inclusion first": "Basic access to finance comes first." }[sg] || "";
+  }
+  function hbar(label, v, cls) {
+    return h("div", { class: `hbar ${cls || ""}` }, h("span", { text: label }), h("div", { class: "t" }, h("i", { style: `width:${v || 0}%` })), h("span", { class: "v", text: pct(v) }));
+  }
+  function legend() {
+    return h("div", { class: "legend" }, Object.entries(SEG).slice(0, 4).map(([k, v]) => h("span", {}, h("i", { style: `background:${v.color}` }), k)));
+  }
+  function regionTabs(redraw) {
+    return h("div", { class: "seg-tabs", role: "tablist", style: "margin-bottom:8px" }, [["ssa", "Sub-Saharan Africa"], ["all", "All economies"]].map(([k, t]) =>
+      h("button", { type: "button", class: REGION === k ? "on" : null, onclick: () => { REGION = k; redraw(); } }, t)));
+  }
+
+  // Africa as a grid of squares (approximate positions).
+  const TILES = { MAR: [0, 2], DZA: [0, 3], TUN: [0, 4], LBY: [0, 5], EGY: [0, 6], CPV: [1, 0], MRT: [1, 1], MLI: [1, 2], NER: [1, 3], TCD: [1, 4], SDN: [1, 5], ERI: [1, 6], DJI: [1, 7],
+    SEN: [2, 0], GMB: [2, 1], BFA: [2, 2], BEN: [2, 3], NGA: [2, 4], CAF: [2, 5], SSD: [2, 6], ETH: [2, 7], SOM: [2, 8],
+    GNB: [3, 0], GIN: [3, 1], CIV: [3, 2], TGO: [3, 3], CMR: [3, 4], COD: [3, 5], UGA: [3, 6], KEN: [3, 7],
+    SLE: [4, 0], LBR: [4, 1], GHA: [4, 2], GNQ: [4, 3], GAB: [4, 4], COG: [4, 5], RWA: [4, 6], TZA: [4, 7], SYC: [4, 9],
+    STP: [5, 3], AGO: [5, 4], ZMB: [5, 5], BDI: [5, 6], MWI: [5, 7], COM: [5, 8],
+    NAM: [6, 4], BWA: [6, 5], ZWE: [6, 6], MOZ: [6, 7], MDG: [6, 8], MUS: [6, 9], ZAF: [7, 5], LSO: [7, 6], SWZ: [7, 7] };
+  function tileMap() {
+    const g = h("div", { class: "tiles" });
+    for (let r = 0; r < 8; r++) for (let col = 0; col < 12; col++) {
+      const iso = Object.keys(TILES).find((k) => TILES[k][0] === r && TILES[k][1] === col);
+      if (!iso) { g.append(h("div")); continue; }
+      const c = byIso(iso);
+      const t = h("div", { class: `tile${c ? "" : " none"}${iso === SEL ? " sel" : ""}`, style: c ? `background:${SEG[c.segment].color}` : null, text: iso, tabindex: c ? "0" : null, role: c ? "button" : null, "aria-label": c ? `${c.country}: ${c.segment}` : `${iso}: no survey in this wave` });
+      if (c) {
+        t.addEventListener("click", () => { SEL = iso; dashboard(); });
+        t.addEventListener("keydown", (e) => { if (e.key === "Enter") { SEL = iso; dashboard(); } });
+        t.addEventListener("mousemove", (e) => showTip(e, `<b>${esc(c.country)}</b>${esc(c.segment)}<br>Green ${fmt(c.green_score)}, Finance ${fmt(c.finance_score)}`));
+        t.addEventListener("mouseleave", hideTip);
+      }
+      g.append(t);
+    }
+    return g;
+  }
+  function scatter() {
+    const W = 520, H = 360, P = { l: 44, r: 12, t: 10, b: 40 };
+    const x = (v) => P.l + (v / 100) * (W - P.l - P.r), y = (v) => H - P.b - (v / 100) * (H - P.t - P.b);
+    const svg = s("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Green Score against Finance Score for each economy" });
+    svg.append(s("rect", { x: x(0), y: y(100), width: x(50) - x(0), height: y(50) - y(100), fill: "#e8f5e2", rx: 6 }));
+    svg.append(s("text", { x: x(2), y: y(97), "font-size": 11, fill: "#167000", "font-weight": 700 }, "Green but excluded"));
+    for (const v of [0, 25, 50, 75, 100]) {
+      svg.append(s("line", { x1: x(v), x2: x(v), y1: y(0), y2: y(100), stroke: v === 50 ? "#c7dbc3" : "#eef3ec" }));
+      svg.append(s("line", { x1: x(0), x2: x(100), y1: y(v), y2: y(v), stroke: v === 50 ? "#c7dbc3" : "#eef3ec" }));
+      svg.append(s("text", { x: x(v), y: H - P.b + 16, "text-anchor": "middle", "font-size": 11, fill: "#5b6f62" }, v));
+      svg.append(s("text", { x: P.l - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#5b6f62" }, v));
+    }
+    svg.append(s("text", { x: (W + P.l) / 2, y: H - 4, "text-anchor": "middle", "font-size": 12, fill: "#2c4334" }, "Finance Score"));
+    svg.append(s("text", { x: 12, y: H / 2, "text-anchor": "middle", "font-size": 12, fill: "#2c4334", transform: `rotate(-90 12 ${H / 2})` }, "Green Score"));
+    const pts = D.countries.filter((c) => c.green_score !== null && (REGION === "all" || c.ssa));
+    for (const c of pts.sort((a, b) => (a.iso3 === SEL) - (b.iso3 === SEL))) {
+      const sel = c.iso3 === SEL;
+      const dot = s("circle", { cx: x(c.finance_score), cy: y(c.green_score), r: sel ? 8 : 5.5, fill: SEG[c.segment].color, stroke: sel ? "#12271a" : "#fff", "stroke-width": sel ? 2.5 : 1.5, style: "cursor:pointer" });
+      dot.addEventListener("mousemove", (e) => showTip(e, `<b>${esc(c.country)}</b>Green ${fmt(c.green_score)}, Finance ${fmt(c.finance_score)}<br>${esc(c.segment)}`));
+      dot.addEventListener("mouseleave", hideTip);
+      dot.addEventListener("click", () => { SEL = c.iso3; hideTip(); dashboard(); });
+      svg.append(dot);
+      if (sel) svg.append(s("text", { x: x(c.finance_score) + 11, y: y(c.green_score) + 4, "font-size": 13, "font-weight": 700, fill: "#12271a" }, c.country));
+    }
+    return svg;
+  }
+
+  function wherePage() {
+    const list = D.countries.filter((c) => c.segment === "Green but excluded" && (REGION === "all" || c.ssa)).sort((a, b) => b.opportunity - a.opportunity);
+    const content = h("div", { class: "grid g2" },
+      h("div", { class: "card" }, h("h2", { text: "Where to lend first" }), h("p", { class: "sub", text: "Green but excluded, ranked by opportunity: firms that save resources but rarely get credit." }), regionTabs(wherePage),
+        h("div", { class: "rank" }, list.map((c, i) => h("div", { class: "row", tabindex: "0", role: "button", onclick: () => { SEL = c.iso3; location.hash = "#/dashboard"; } },
+          h("span", { class: "i", text: String(i + 1) }),
+          h("div", {}, h("b", { text: c.country }), h("div", { class: "m", text: `${pct(c.energy_mgmt)} of firms save energy, ${pct(c.firm_credit)} have bank credit (${c.survey_year})` })),
+          h("span", { class: "o", text: fmt(c.opportunity) }))))),
+      h("div", { class: "grid" },
+        h("div", { class: "card" }, h("h2", { text: "What goes with firms getting credit" }), h("p", { class: "sub", text: `The drivers our Finance model relies on most, across ${D.model.n} economies.` }),
+          h("div", { class: "hbars" }, D.drivers.slice(0, 8).map((d) => { const max = D.drivers[0].importance; return h("div", { class: `hbar ${d.direction === "more access" ? "" : "gold"}` }, h("span", { text: d.label }), h("div", { class: "t" }, h("i", { style: `width:${(d.importance / max) * 100}%` })), h("span", { class: "v tiny", text: d.direction === "more access" ? "↑ credit" : "↓ credit" })); })),
+          h("p", { class: "tiny muted", style: "margin-top:12px", text: "Associations across countries, not proof of cause. Bars show relative importance." })),
+        h("div", { class: "card" }, h("h2", { text: "What this means for a lender" }),
+          h("ul", { class: "why" },
+            h("li", { text: "Firms that invest, are online and have experienced managers already attract credit: ask for these in the field screen." }),
+            h("li", { text: "Where branches are few, reach traders through agents and phones, not new branches." }),
+            h("li", { text: "Pair credit with green assets: in Nigeria, 86% of firms run generators because the grid fails, so solar and efficient equipment save money and fuel." })))));
+    shell("#/where", content, "Where to lend", "The markets where green businesses are being left out, ranked.");
+  }
+
+  function methodPage() {
+    const content = h("div", { class: "grid g2" },
+      h("div", { class: "card" }, h("h2", { text: "The honesty check" }), h("p", { class: "sub", text: "Does a green sign measure a choice, or only the conditions a firm lives in?" }),
+        h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", { text: "Sign" }), h("th", { text: "Conditions explain" }), h("th", { text: "Decision" }))),
+          h("tbody", {}, D.honesty.map((x) => h("tr", {}, h("td", { text: x.label }), h("td", { class: "num", text: `R² ${fmt(Math.max(0, x.r2_conditions), 2)}` }), h("td", {}, h("span", { class: x.kept ? "ok" : "no", text: x.kept ? "Kept" : "Removed" }))))))),
+        h("p", { class: "small muted", style: "margin-top:12px", text: "Owning a generator is about half explained by power outages, so it measures the grid, not care." })),
+      h("div", { class: "card" }, h("h2", { text: "The Finance model" }), h("p", { class: "sub", text: "Gradient-boosted trees, tested on economies it had not seen." }),
+        h("div", { class: "grid g2" }, scoreCard("Accuracy gain over guessing", Math.round((1 - D.model.mae / D.model.mae_baseline) * 100), "", `Error ${D.model.mae} points vs ${D.model.mae_baseline}`),
+          h("div", { class: "score" }, h("div", { class: "lab", text: "Held-out R²" }), h("b", { text: D.model.r2 }), h("div", { class: "note", text: `Spread ${D.model.r2_sd}, ${D.model.n} economies` }))),
+        h("p", { class: "small", style: "margin-top:12px" }, "Finance and green go together: Spearman ", h("b", { text: D.link.rho }), " across ", D.link.n, " economies, ", h("b", { text: D.link.rho_partial }), " after removing power and weather conditions."),
+        h("p", { class: "small" }, h("a", { href: "#/data", text: "Every source and every limit" }))));
+    shell("#/method", content, "Method", "How the scores are made, and how far to trust them.");
+  }
+
+  // ---------- the field screen ----------
+  const QS = [
+    { k: "account", q: "Does the business have a bank or mobile money account?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "phone", q: "Phone", o: [["smart", "Smartphone"], ["basic", "Basic phone"], ["none", "No phone"]] },
+    { k: "records", q: "Does the business keep records of sales (book or phone)?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "invested", q: "Bought equipment or tools in the last year?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "years", q: "Years in business", o: [["0", "Under 2"], ["2", "2 to 4"], ["5", "5 or more"]] },
+    { k: "saves", q: "Saves regularly (bank, mobile money, ajo or esusu)?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "registered", q: "Registered (CAC or market association)?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "energy", q: "Took steps to save energy in the last 3 years (efficient bulbs, solar, efficient stove)?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "tracks", q: "Tracks how much stock spoils or is wasted?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "waste", q: "How much of what is bought is wasted in a typical month?", o: [["5", "Under 5%"], ["15", "5 to 15%"], ["30", "15 to 30%"], ["31", "Over 30%"]] },
+    { k: "reuse", q: "Reuses crates or packaging, or sells or gives away leftovers?", o: [["yes", "Yes"], ["no", "No"]] },
+    { k: "generator", q: "Runs a generator?", o: [["yes", "Yes"], ["no", "No"]], note: "Asked for context only. Not scored: our honesty check found it reflects the grid, not care." },
+  ];
+  function scoreTrader(a) {
+    const fin = [], grn = [];
+    let F = 0, G = 0;
+    const add = (arr, cond, pts, why) => { if (cond) { arr.push([pts, why]); return pts; } return 0; };
+    F += add(fin, a.account === "yes", 20, "Has an account");
+    F += add(fin, a.phone === "smart", 10, "Smartphone, can be reached and pay digitally");
+    F += add(fin, a.phone === "basic", 6, "Has a phone");
+    F += add(fin, a.records === "yes", 15, "Keeps sales records");
+    F += add(fin, a.invested === "yes", 15, "Invested in equipment (the model's top driver of credit)");
+    F += add(fin, a.years === "2", 8, "2 to 4 years in business");
+    F += add(fin, a.years === "5", 15, "5 or more years in business");
+    F += add(fin, a.saves === "yes", 15, "Saves regularly");
+    F += add(fin, a.registered === "yes", 10, "Registered");
+    G += add(grn, a.energy === "yes", 30, "Took steps to save energy (a sign that passed the honesty check)");
+    G += add(grn, a.tracks === "yes", 20, "Tracks waste (like monitoring emissions, which passed the check)");
+    G += add(grn, a.waste === "5", 25, "Wastes under 5% of stock");
+    G += add(grn, a.waste === "15", 15, "Wastes 5 to 15% of stock");
+    G += add(grn, a.waste === "30", 5, "Wastes 15 to 30% of stock");
+    G += add(grn, a.reuse === "yes", 15, "Reuses crates or passes on leftovers");
+    if (a.energy === "yes" && a.tracks === "yes") G += add(grn, true, 10, "Saves energy and tracks waste together");
+    return { F: Math.min(100, F), G: Math.min(100, G), fin, grn };
+  }
+  function recommend(r, a) {
+    const hiG = r.G >= 50, hiF = r.F >= 50;
+    const asset = a.waste === "30" || a.waste === "31" ? "crates and cold storage (a shared cold room or solar freezer)" : a.generator === "yes" ? "a solar system to cut generator fuel" : "efficient equipment";
+    if (hiG && !hiF) return ["Priority: green starter loan", `A careful business that lenders usually miss. Offer a small first loan for ${asset}, and help it open an account and keep records so its credit history grows.`];
+    if (hiG && hiF) return ["Approve for a green asset loan", `Bankable and already careful. Finance ${asset} at a better rate as a reward for low waste.`];
+    if (!hiG && hiF) return ["Lend, with a green condition", `Bankable but wasteful. Lend for ${asset}, tied to cutting waste, and screen again in 6 months.`];
+    return ["Inclusion first", "Start with an account, a savings plan and simple records. Screen again in 3 months."];
+  }
+  // Mama Bisi, the trader in the video: careful with stock, but no account yet.
+  const BISI = { account: "no", phone: "basic", records: "no", invested: "no", years: "5", saves: "yes", registered: "no", energy: "yes", tracks: "no", waste: "5", reuse: "yes", generator: "no" };
+  function agentPage() {
+    const form = h("form", { class: "grid", style: "gap:10px" },
+      h("label", { class: "f" }, "Trader's name", h("input", { class: "in", name: "name", value: "Mama Bisi", required: true })),
+      h("div", { class: "grid g2", style: "gap:10px" },
+        h("label", { class: "f" }, "Business", h("select", { class: "in", name: "type" }, ["Food trader", "Farmer", "Food processor", "Tailor", "Shop owner", "Artisan", "Other"].map((t) => h("option", { text: t })))),
+        h("label", { class: "f" }, "Market or LGA", h("input", { class: "in", name: "place", value: "Mile 12, Lagos" }))),
+      QS.map((q) => h("fieldset", { class: "q" }, h("legend", { text: q.q }), h("div", { class: "opts" }, q.o.map(([v, t], i) => h("label", {}, h("input", { type: "radio", name: q.k, value: v, checked: BISI[q.k] === v ? true : null }), t))),
+        q.note ? h("div", { class: "tiny muted", style: "margin-top:6px", text: q.note }) : null)));
+    const out = h("div", { class: "card result" });
+    const draw = () => {
+      const a = Object.fromEntries(new FormData(form)); const r = scoreTrader(a); const [title, text] = recommend(r, a);
+      out.replaceChildren(h("h2", { text: a.name ? `${a.name}${a.place ? `, ${a.place}` : ""}` : "The trader" }), h("p", { class: "sub", text: a.type }),
+        h("div", { class: "scores" }, scoreCard("Green Score", r.G), scoreCard("Finance readiness", r.F, "fin")),
+        h("div", { class: "reco" }, h("b", { text: title }), text),
+        h("h3", { style: "margin-top:16px", text: "Why" }),
+        h("ul", { class: "why" }, [...r.grn, ...r.fin].map(([p, w]) => h("li", { text: `+${p}: ${w}` }))),
+        h("p", { class: "tiny muted", style: "margin-top:12px", text: "A first screen for a loan officer, built from the model's findings. Not a credit decision. Gender, age, religion and ethnicity are never asked or scored." }),
+        h("div", { class: "btns", style: "margin-top:12px" }, h("button", { class: "btn leaf small", type: "button", onclick: () => save(a, r, title) }, "Save screening")));
+    };
+    const saved = h("div", {});
+    const save = (a, r, title) => { const l = store.get("gk_screens", []); l.unshift({ name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, at: new Date().toISOString() }); store.set("gk_screens", l.slice(0, 30)); listSaved(); };
+    const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub", text: "Kept in this browser." }),
+      h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Business", "Green", "Finance", "Recommendation"].map((t) => h("th", { text: t })))),
+        h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.type }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { text: x.title }))))))) : ""); };
+    form.addEventListener("input", draw); form.addEventListener("change", draw);
+    const content = h("div", {}, h("div", { class: "agent" }, h("div", { class: "card" }, h("h2", { text: "Screen a trader" }), h("p", { class: "sub", text: "Ask these questions in the market. The scores update as you answer." }), form), out), saved);
+    shell("#/agent", content, "Field screen", "For loan officers and field agents: score one trader in a few minutes.");
+    draw(); listSaved();
+  }
+
+  // ---------- router ----------
+  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/method": methodPage };
+  const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
+  function route() {
+    hideTip();
+    const k = location.hash || "#/";
+    if (PRIVATE[k]) { if (!session()) { location.hash = "#/signin"; return; } PRIVATE[k](); }
+    else (PUBLIC[k] || landing)();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  fetch("data/greenkudi.json").then((r) => r.json()).then((d) => { D = d; route(); })
+    .catch(() => { root.replaceChildren(h("p", { class: "boot", text: "Could not load the data. Open the site through a web server (for example: python3 -m http.server)." })); });
+})();

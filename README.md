@@ -1,5 +1,7 @@
 # GreenKudi
 
+![GreenKudi](web/assets/greenkudi-logo.png)
+
 **Finding the green businesses that lenders leave behind.** Hackathon entry, Finance track (SDG 12: Responsible Consumption and Production).
 
 Lenders ask one question: *can this business repay?* GreenKudi adds a second: *does this business use resources well?* It scores economies (and, next, groups of people) on two things:
@@ -25,7 +27,28 @@ Then it points lenders to the **green but excluded**.
 
 Raw files are in `data/raw/`; the cleaning is in `src/greenkudi/load.py`.
 
-## Run it
+## The website
+
+`web/` is the GreenKudi site, plain HTML, CSS and JavaScript with no build step:
+
+- **Landing page** and an **intro video** (a narrated, animated walkthrough).
+- **Dashboard** for lenders: Green Score, Finance Score, segment and opportunity for every economy; Africa at a glance; green against finance; Nigeria's firms, people and finance system.
+- **Where to lend:** green-but-excluded markets ranked, and the drivers of credit.
+- **Field screen:** a loan officer scores one trader, with the reasons shown. Gender, age, religion and ethnicity are never asked or scored.
+- **About** and **Our data:** every source, the cleaning, the honesty check, the models and the limits.
+
+Sign-in is a prototype (accounts are stored in the browser), with a demo account for judges.
+
+Run it locally:
+
+```bash
+python3 tools/export_web.py          # refresh web/data/greenkudi.json from the models
+cd web && python3 -m http.server 8000  # then open http://localhost:8000
+```
+
+To publish, point any static host (Vercel, Netlify, GitHub Pages) at the `web` folder.
+
+## Run the analysis
 
 ```bash
 python3 tools/build_notebook.py   # rebuilds notebooks/greenkudi_analysis.ipynb with all outputs
@@ -42,3 +65,8 @@ src/greenkudi/     loading, cleaning and models
 notebooks/         the analysis, with outputs
 docs/figures/      charts for the slides
 ```
+web/               the website
+
+## Team
+
+Built by **Team Bash Wolves** for the 10Alytics hackathon: Drammeh Saleem Bashir, Tajuddin, and team.
