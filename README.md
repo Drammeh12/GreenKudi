@@ -19,6 +19,7 @@ Then it points lenders to the **green but excluded**.
 
 ## Demo
 
+- **Live website: [greenkudi.apps.bashcloud.io](https://greenkudi.apps.bashcloud.io)** (sign in with "Explore with the demo account")
 - Demo video (2 min 28 s, voiceover and captions): [`docs/greenkudi-demo.mp4`](docs/greenkudi-demo.mp4)
 - Analysis notebook with outputs: [`notebooks/greenkudi_analysis.ipynb`](notebooks/greenkudi_analysis.ipynb)
 
