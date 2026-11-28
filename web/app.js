@@ -161,9 +161,9 @@
       h("p", { class: "mt", style: "margin-top:24px" }, h("button", { class: "btn ghost", type: "button", "data-tour": "" }, "▶ Watch the video"))), footer());
   }
   const TEAM = [
-    { name: "Drammeh Saleem Bashir", role: "Team lead, data and engineering" },
-    { name: "Tajudeen Rilwan", role: "Team member" },
-    { name: "Jennifer Madu", role: "Team member" },
+    { name: "Drammeh Saleem Bashir", role: "Team lead, research and data" },
+    { name: "Tajudeen Rilwan", role: "Engineering" },
+    { name: "Jennifer Madu", role: "Data analysis" },
   ];
 
   function dataPage() {

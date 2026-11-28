@@ -80,6 +80,6 @@ web/               the website
 
 Built by **Team Bash Wolves** for the 10Alytics hackathon:
 
-- Drammeh Saleem Bashir (team lead)
-- Tajudeen Rilwan
-- Jennifer Madu
+- Drammeh Saleem Bashir: team lead, research and data
+- Tajudeen Rilwan: engineering
+- Jennifer Madu: data analysis
