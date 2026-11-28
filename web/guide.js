@@ -225,11 +225,22 @@
           setTimeout(finish, reading);
           return;
         }
+        // Try each language in turn (for example Pidgin, then Nigerian English).
+        let picked = null;
+        let useLang = lang;
+        for (const l of cfg.voiceLangs || [lang]) {
+          picked = pickVoice(l, gender);
+          if (picked) { useLang = l; break; }
+        }
+        // No voice for this language on this device: captions only, never a wrong-language voice.
+        if (!picked && cfg.silentWithoutVoice) {
+          setTimeout(finish, reading);
+          return;
+        }
         stopVoice();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang;
+        u.lang = useLang;
         // A normal, light voice at a normal pace (not deep, not slow).
-        const picked = pickVoice(lang, gender);
         if (picked) u.voice = picked.voice;
         u.rate = 1.06;
         // When the device has no voice of the chosen kind, shift the pitch a little instead.
@@ -355,6 +366,7 @@
 
     function onKey(e) {
       if (e.key === "Escape") close();
+      else if (e.target instanceof Element && e.target.closest("select")) return;
       else if (e.key === "ArrowRight" && index < scenes.length - 1) go(index + 1);
       else if (e.key === "ArrowLeft" && index > 0) go(index - 1);
       else if (e.key === " " && e.target === document.body) {
@@ -424,5 +436,5 @@
     return { close, go };
   }
 
-  window.Guide = { open, el, character };
+  window.Guide = { pickVoice, open, el, character };
 })();
