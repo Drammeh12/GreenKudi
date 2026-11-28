@@ -46,6 +46,8 @@ def main() -> None:
         "model": {"r2": round(fm.r2_mean, 2), "r2_sd": round(fm.r2_sd, 2), "mae": round(fm.mae, 1),
                   "mae_baseline": round(fm.mae_baseline, 1), "n": fm.n},
         "link": {k: (round(v, 2) if isinstance(v, float) and abs(v) > 1e-3 else v) for k, v in link.items()},
+        # Nigeria's adults (15+), 2024: World Bank population data (SP.POP.1564.TO + SP.POP.65UP.TO).
+        "nigeria_adults": 130155065 + 7093611,
         # Published in the Global Findex 2025 report (World Bank), about adults in Nigeria without an account.
         "nigeria_barriers": [
             {"reason": "The bank is too far", "share": 47},

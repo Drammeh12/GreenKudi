@@ -93,12 +93,12 @@
   const topbar = (on) => h("header", { class: "top" }, h("div", { class: "wrap" },
     h("a", { class: "logo", href: "#/", "aria-label": "GreenKudi home" }, h("img", { src: "assets/greenkudi-wordmark.png", alt: "GreenKudi" })),
     h("nav", { "aria-label": "Main" },
-      [["#/about", "About"], ["#/data", "Our data"], ["#/dashboard", "Dashboard"], ["#/agent", "Field screen"]].map(([href, t]) => h("a", { href, class: on === href ? "on" : null, text: t })),
+      [["#/about", "About"], ["#/data", "Our data"], ["#/impact", "Impact"], ["#/dashboard", "Dashboard"], ["#/agent", "Field screen"]].map(([href, t]) => h("a", { href, class: on === href ? "on" : null, text: t })),
       session() ? h("a", { href: "#/dashboard", class: "btn small", style: "color:#fff", text: "Open dashboard" }) : h("a", { href: "#/signin", class: "btn small", style: "color:#fff", text: "Sign in" }))));
   const footer = () => h("footer", { class: "foot" }, h("div", { class: "wrap" },
     h("img", { src: "assets/greenkudi-wordmark.png", alt: "GreenKudi" }),
     h("span", { text: "Green Finance Intelligence. Built by Team Bash Wolves." }), h("span", { class: "sp" }),
-    h("a", { href: "#/about", text: "About" }), h("a", { href: "#/data", text: "Our data" }),
+    h("a", { href: "#/about", text: "About" }), h("a", { href: "#/data", text: "Our data" }), h("a", { href: "#/impact", text: "Impact" }),
     h("a", { href: "#", "data-tour": "", text: "Watch the video" })));
 
   function landing() {
@@ -206,6 +206,62 @@
       h("p", {}, "The code, the raw data and the analysis notebook with every chart are in the project's GitHub repository.")), footer());
   }
 
+  // ---------- impact ----------
+  function impactPage() {
+    const n = byIso("NGA"), A = D.nigeria_adults;
+    const gbe = D.countries.filter((c) => c.segment === "Green but excluded");
+    const m = (v) => `${(v / 1e6).toFixed(1)} million`;
+    const ngn = (v) => `₦${Math.round(v).toLocaleString("en-NG")}`;
+    const inputs = [
+      ["traders", "Traders reached by field agents", 1000, 1, "A pilot with one lender in one city."],
+      ["stock", "Perishable stock each trader buys per week (₦)", 100000, 1000, "Assumption: change it to what you see in your market."],
+      ["waste", "Share of that stock wasted today (%)", 20, 1, "NIHORT (HortiNigeria): about 30% of vegetables spoil after harvest; market and retail losses of tomato 10 to 30%."],
+      ["cut", "Waste cut by crates, cold storage and buying to demand (%)", 25, 1, "Assumption: a quarter less waste, so 20% becomes 15%."],
+      ["litres", "Petrol each trader burns in a generator per day (litres)", 3, 0.5, "Assumption."],
+      ["solar", "Share of generator use replaced by solar (%)", 50, 5, "Assumption: a solar loan covers half the hours."],
+      ["price", "Petrol price (₦ per litre)", 1000, 10, "Assumption: change it to today's pump price."],
+    ];
+    const vals = Object.fromEntries(inputs.map(([k, , v]) => [k, v]));
+    const out = h("div", { class: "grid g2" });
+    const draw = () => {
+      const v = vals;
+      const foodNaira = v.traders * v.stock * 52 * (v.waste / 100) * (v.cut / 100);
+      const litres = v.traders * v.litres * 365 * (v.solar / 100);
+      const co2 = litres * 2.348 / 1000; // tonnes; EPA: 8,887 g CO2 per US gallon of gasoline
+      out.replaceChildren(
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Food no longer wasted, per year" }), h("b", { style: "font-size:30px", text: ngn(foodNaira) }), h("div", { class: "note", text: `${ngn(foodNaira / v.traders)} kept by each trader` })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Fuel saved, per year" }), h("b", { style: "font-size:30px", text: ngn(litres * v.price) }), h("div", { class: "note", text: `${Math.round(litres).toLocaleString()} litres of petrol` })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "CO2 avoided, per year" }), h("b", { style: "font-size:30px", text: `${Math.round(co2).toLocaleString()} t` }), h("div", { class: "note", text: "At 2.35 kg of CO2 per litre of petrol (US EPA)" })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Money freed for each trader" }), h("b", { style: "font-size:30px", text: ngn((foodNaira + litres * v.price) / v.traders) }), h("div", { class: "note", text: "Per year: the room to repay a green loan" })));
+    };
+    const form = h("div", { class: "grid g2", style: "gap:12px" }, inputs.map(([k, label, v, step, note]) => {
+      const inp = h("input", { class: "in", type: "number", min: 0, step, value: v, name: k });
+      inp.addEventListener("input", () => { vals[k] = Math.max(0, Number(inp.value) || 0); draw(); });
+      return h("label", { class: "f" }, label, inp, h("small", { text: note }));
+    }));
+    draw();
+    root.replaceChildren(topbar("#/impact"), h("main", { class: "page", style: "max-width:1000px" },
+      h("h1", { text: "Impact" }),
+      h("p", { class: "lead", text: "What changes if lenders use GreenKudi. First what the data measures today, then a scenario you can adjust, with every assumption shown." }),
+      h("h2", { text: "Measured today" }),
+      h("div", { class: "grid g2" },
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Nigerian adults who did not borrow from a formal lender" }), h("b", { style: "font-size:32px", text: `${m(A * (1 - n.adult_borrowed_formally / 100))}` }), h("div", { class: "note", text: `${100 - n.adult_borrowed_formally}% of ${m(A)} adults. Findex 2025 and World Bank population data, 2024.` })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Nigerian adults without an account" }), h("b", { style: "font-size:32px", text: `${m(A * (1 - n.adult_account / 100))}` }), h("div", { class: "note", text: `${100 - n.adult_account}% of adults. Findex 2025.` })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Out of every 100 formal Nigerian firms" }), h("b", { style: "font-size:32px", text: `${Math.round(n.energy_mgmt)} save energy` }), h("div", { class: "note", text: `but only ${Math.round(n.firm_credit)} have bank credit and ${Math.round(n.firm_bank_invest)} use banks to invest. Enterprise Survey 2025.` })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Economies that are green but excluded" }), h("b", { style: "font-size:32px", text: `${gbe.length}` }), h("div", { class: "note", text: `${gbe.filter((c) => c.ssa).length} of them in Sub-Saharan Africa, including Nigeria.` }))),
+      h("p", { class: "small muted", style: "margin-top:12px", text: `If Nigerian firms got credit as often as Kenyan firms (${Math.round(byIso("KEN").firm_credit)}%), ${Math.round(byIso("KEN").firm_credit - n.firm_credit)} more firms in every 100 would have a bank loan or credit line.` }),
+      h("h2", { text: "A pilot, as a scenario" }),
+      h("p", { text: "A lender uses the field screen to give green starter loans for crates, cold storage and solar to market traders. Change any number; the results update." }),
+      h("div", { class: "card" }, form), h("div", { style: "margin-top:16px" }, out),
+      h("div", { class: "callout gold", style: "margin-top:16px" }, h("b", { text: "Read this as a scenario, not a result. " }), "The measured figures above come from the World Bank and IMF data. The pilot figures depend on the assumptions in the boxes, which a real pilot would replace with recorded numbers. The impact metrics a pilot should track: traders screened and financed, loan repayment, share of stock wasted, litres of fuel used, and CO2 avoided."),
+      h("h2", { text: "Sources" }),
+      h("ul", { class: "small" },
+        h("li", { text: "World Bank Global Findex Database 2025 (Table B.1); World Bank population data, Nigeria 2024 (ages 15 to 64 and 65+)." }),
+        h("li", { text: "World Bank Enterprise Survey, Nigeria 2025, and Enterprise Surveys of other economies, 2021 to 2026." }),
+        h("li", { text: "NIHORT for HortiNigeria (IFDC): Scoping and Mapping of Postharvest Losses in Nigeria." }),
+        h("li", { text: "US EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle: 8,887 g of CO2 per gallon of gasoline (2.35 kg per litre)." }))), footer());
+  }
+
   // ---------- sign in ----------
   function authPage(mode) {
     const err = h("p", { class: "err", role: "alert" });
@@ -250,6 +306,7 @@
         h("a", { class: "logo", href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" })),
         nav.map(([href, t]) => h("a", { class: `nav${active === href ? " on" : ""}`, href, text: t })),
         h("a", { class: "nav", href: "#", "data-tour": "", text: "▶ Video" }),
+        h("a", { class: "nav", href: "#/impact", text: "Impact" }),
         h("a", { class: "nav", href: "#/about", text: "About" }),
         h("div", { class: "leafdeco", html: leafDeco() }),
         h("div", { class: "me" }, h("b", { text: me.name }), me.org || me.email, h("br"), h("button", { type: "button", onclick: signOut }, "Sign out"))),
@@ -473,7 +530,7 @@
 
   // ---------- router ----------
   const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/method": methodPage };
-  const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
+  const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/impact": impactPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
   function route() {
     hideTip();
     const k = location.hash || "#/";
