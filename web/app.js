@@ -220,7 +220,7 @@
       ["cut", "Waste cut by crates, cold storage and buying to demand (%)", 25, 1, "Assumption: a quarter less waste, so 20% becomes 15%."],
       ["litres", "Petrol each trader burns in a generator per day (litres)", 3, 0.5, "Assumption."],
       ["solar", "Share of generator use replaced by solar (%)", 50, 5, "Assumption: a solar loan covers half the hours."],
-      ["price", "Petrol price (₦ per litre)", 1000, 10, "Assumption: change it to today's pump price."],
+      ["price", "Petrol price (₦ per litre)", 1000, 10, "Kept low on purpose: the NBS average was ₦1,035 in January 2026 and ₦1,596 in May 2026."],
     ];
     const vals = Object.fromEntries(inputs.map(([k, , v]) => [k, v]));
     const out = h("div", { class: "grid g2" });
@@ -251,6 +251,14 @@
         h("div", { class: "score" }, h("div", { class: "lab", text: "Out of every 100 formal Nigerian firms" }), h("b", { style: "font-size:32px", text: `${Math.round(n.energy_mgmt)} save energy` }), h("div", { class: "note", text: `but only ${Math.round(n.firm_credit)} have bank credit and ${Math.round(n.firm_bank_invest)} use banks to invest. Enterprise Survey 2025.` })),
         h("div", { class: "score" }, h("div", { class: "lab", text: "Economies that are green but excluded" }), h("b", { style: "font-size:32px", text: `${gbe.length}` }), h("div", { class: "note", text: `${gbe.filter((c) => c.ssa).length} of them in Sub-Saharan Africa, including Nigeria.` }))),
       h("p", { class: "small muted", style: "margin-top:12px", text: `If Nigerian firms got credit as often as Kenyan firms (${Math.round(byIso("KEN").firm_credit)}%), ${Math.round(byIso("KEN").firm_credit - n.firm_credit)} more firms in every 100 would have a bank loan or credit line.` }),
+      h("h2", { text: "Why this matters now" }),
+      h("p", { text: "Beyond our model data, public research shows how big the gap is, and that money for green power is already moving." }),
+      h("div", { class: "grid g2" },
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Small businesses in Nigeria" }), h("b", { style: "font-size:32px", text: "39.7 million" }), h("div", { class: "note", text: "MSMEs at December 2020, producing 46% of GDP. SMEDAN and NBS MSME Survey." })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Credit small businesses want but cannot get" }), h("b", { style: "font-size:32px", text: "₦13 trillion" }), h("div", { class: "note", text: "About $32.2 billion of unmet demand for MSME credit. IFC, 2022." })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Petrol price, national average" }), h("b", { style: "font-size:32px", text: "₦1,596 a litre" }), h("div", { class: "note", text: "May 2026, up 55% in a year. NBS Petrol Price Watch. Every litre a trader saves is worth more each month." })),
+        h("div", { class: "score" }, h("div", { class: "lab", text: "Clean power money ready to lend" }), h("b", { style: "font-size:32px", text: "$750 million" }), h("div", { class: "note", text: "World Bank DARES: clean power for up to 237,000 small businesses and 280,000 generators replaced. Lenders need a way to find the right borrowers." }))),
+      h("p", { class: "small muted", style: "margin-top:12px", text: "Policy points the same way: the CBN’s Sustainable Banking Principles (2012) ask banks to weigh environmental and social effects in every loan, Nigeria issued Africa’s first sovereign green bond in 2017, and its 2025 climate plan (NDC 3.0) targets a 32% cut in emissions by 2035." }),
       h("h2", { text: "A pilot, as a scenario" }),
       h("p", { text: "A lender uses the field screen to give green starter loans for crates, cold storage and solar to market traders. Change any number; the results update." }),
       h("div", { class: "card" }, form), h("div", { style: "margin-top:16px" }, out),
@@ -260,6 +268,11 @@
         h("li", { text: "World Bank Global Findex Database 2025 (Table B.1); World Bank population data, Nigeria 2024 (ages 15 to 64 and 65+)." }),
         h("li", { text: "World Bank Enterprise Survey, Nigeria 2025, and Enterprise Surveys of other economies, 2021 to 2026." }),
         h("li", { text: "NIHORT for HortiNigeria (IFDC): Scoping and Mapping of Postharvest Losses in Nigeria." }),
+        h("li", { text: "SMEDAN and National Bureau of Statistics, MSME Survey (data for December 2020)." }),
+        h("li", { text: "IFC, Market Bite Nigeria: MSME finance (2022): unmet MSME credit demand of about ₦13 trillion ($32.2 billion)." }),
+        h("li", { text: "National Bureau of Statistics, Petrol Price Watch, January to May 2026 (as reported by Nairametrics and Gazette Nigeria)." }),
+        h("li", { text: "World Bank, Nigeria Distributed Access through Renewable Energy Scale-up (DARES), press release, December 2023." }),
+        h("li", { text: "CBN Nigerian Sustainable Banking Principles (2012); Nigeria sovereign green bond (2017, ₦10.69 billion); Nigeria NDC 3.0 (2025), as reported by Enerdata." }),
         h("li", { text: "US EPA, Greenhouse Gas Emissions from a Typical Passenger Vehicle: 8,887 g of CO2 per gallon of gasoline (2.35 kg per litre)." }))), footer());
   }
 
