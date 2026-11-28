@@ -315,6 +315,9 @@
   function shell(active, content, title, sub, extra) {
     const me = session();
     const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/traders", "Traders"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
+    // On phones the menu scrolls sideways: keep where it was, so the button just tapped stays in view.
+    const oldSide = root.querySelector(".side");
+    const keepX = oldSide ? oldSide.scrollLeft : 0;
     root.replaceChildren(h("div", { class: "app" },
       h("aside", { class: "side" },
         h("a", { class: "logo", href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" })),
@@ -326,6 +329,15 @@
         h("div", { class: "leafdeco", html: leafDeco() }),
         h("div", { class: "me" }, h("b", { text: me.name }), me.org || me.email, h("br"), h("button", { type: "button", onclick: signOut }, "Sign out"))),
       h("main", { class: "main" }, h("div", { class: "pagehead" }, h("div", {}, h("h1", { text: title }), sub ? h("p", { text: sub }) : null), extra || null), content)));
+    const side = root.querySelector(".side");
+    if (side && side.scrollWidth > side.clientWidth) {
+      side.scrollLeft = keepX;
+      const on = side.querySelector(".nav.on");
+      if (on) {
+        const l = on.offsetLeft - side.offsetLeft, r = l + on.offsetWidth;
+        if (l < side.scrollLeft + 8 || r > side.scrollLeft + side.clientWidth - 8) side.scrollLeft = Math.max(0, l - (side.clientWidth - on.offsetWidth) / 2);
+      }
+    }
   }
 
   let SEL = "NGA", REGION = "ssa";
@@ -661,7 +673,21 @@
       const a = Object.fromEntries(new FormData(form)); const r = scoreTrader(a); const [title] = recommend(r, a);
       save(a, r, title, Object.keys(st.seen).filter((k) => st.seen[k]).map((k) => SEEN[k]));
     } }, "Save screening");
-    const result = h("div", { class: "card result" }, out, h("div", { class: "btns", style: "margin-top:12px" }, saveBtn));
+    // Every saved screening goes into one list; these download everyone screened so far, as one file.
+    const stamp = () => new Date().toISOString().slice(0, 10);
+    const dlNote = h("p", { class: "tiny muted", style: "margin-top:8px" });
+    const dl = (kind) => {
+      const l = store.get("gk_screens", []);
+      if (!l.length) { dlNote.textContent = "Save a screening first. Every saved trader is added to the download."; return; }
+      if (kind === "csv") window.GKExport.save(`greenkudi-traders-${stamp()}.csv`, tradersCSV(l));
+      else window.GKExport.save(`greenkudi-traders-${stamp()}.pdf`, tradersPDF(l));
+      dlNote.textContent = `Downloaded ${l.length} trader${l.length === 1 ? "" : "s"} in one file. Each new screening you save is added; download again for the updated file.`;
+    };
+    const result = h("div", { class: "card result" }, out,
+      h("div", { class: "btns", style: "margin-top:12px" }, saveBtn,
+        h("button", { class: "btn ghost small", type: "button", onclick: () => dl("csv") }, "Download all (CSV)"),
+        h("button", { class: "btn ghost small", type: "button", onclick: () => dl("pdf") }, "Download all (PDF)")),
+      dlNote);
     const saved = h("div", {});
     const save = async (a, r, title, seen) => {
       const l = store.get("gk_screens", []);
@@ -672,6 +698,9 @@
       agentPage();
     };
     const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub" }, "Kept in this browser. Compare, decide and download them on the ", h("a", { href: "#/traders", text: "Traders page" }), ". Recordings wait on the To translate page."),
+      h("div", { class: "btns", style: "margin:6px 0 10px" },
+        h("button", { class: "btn leaf small", type: "button", onclick: () => window.GKExport.save(`greenkudi-traders-${new Date().toISOString().slice(0, 10)}.csv`, tradersCSV(store.get("gk_screens", []))) }, "Download all (CSV)"),
+        h("button", { class: "btn ghost small", type: "button", onclick: () => window.GKExport.save(`greenkudi-traders-${new Date().toISOString().slice(0, 10)}.pdf`, tradersPDF(store.get("gk_screens", []))) }, "Download all (PDF)")),
       h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Language", "Green", "Finance", "Recordings", "Recommendation"].map((t) => h("th", { text: t })))),
         h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.lang ? V.langName(x.lang) : "English" }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { class: "num", text: x.recordings || 0 }), h("td", { text: x.title }))))))) : ""); };
     form.addEventListener("input", draw); form.addEventListener("change", draw);
