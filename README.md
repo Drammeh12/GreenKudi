@@ -40,9 +40,12 @@ Raw files are in `data/raw/`; the cleaning is in `src/greenkudi/load.py`.
 - **Dashboard** for lenders: Green Score, Finance Score, segment and opportunity for every economy; Africa at a glance; green against finance; Nigeria's firms, people and finance system.
 - **Where to lend:** green-but-excluded markets ranked, and the drivers of credit.
 - **Field screen:** a loan officer scores one trader, with the reasons shown. Gender, age, religion and ethnicity are never asked or scored.
+- **Talk to every trader in her language:** the officer picks English, Pidgin, Yoruba, Igbo or Hausa and plays our recorded messages and questions. The trader taps a tick or a cross herself to give two separate permissions (record her answers; use her voice to teach the app). Her spoken answers are recorded only if she agrees, and the officer can mark what they saw with their own eyes.
+- **Our voices:** office staff record the messages once per language, with their name and a version number, so we always know what a trader heard.
+- **To translate:** a colleague who speaks her language listens, writes each answer in English and confirms her permission. If she said no, her recordings are deleted. Checked recordings from traders who agreed are counted as training data for our own Nigerian-language model.
 - **About** and **Our data:** every source, the cleaning, the honesty check, the models and the limits.
 
-Sign-in is a prototype (accounts are stored in the browser), with a demo account for judges.
+Sign-in is a prototype (accounts and recordings are stored in the browser), with a demo account. Recording needs https (or localhost) and permission to use the microphone.
 
 Run it locally:
 

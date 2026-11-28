@@ -314,7 +314,7 @@
   // ---------- the app shell ----------
   function shell(active, content, title, sub, extra) {
     const me = session();
-    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/method", "Method"]];
+    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
     root.replaceChildren(h("div", { class: "app" },
       h("aside", { class: "side" },
         h("a", { class: "logo", href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" })),
@@ -513,38 +513,292 @@
   }
   // Mama Bisi, the trader in the video: careful with stock, but no account yet.
   const BISI = { account: "no", phone: "basic", records: "no", invested: "no", years: "5", saves: "yes", registered: "no", energy: "yes", tracks: "no", waste: "5", reuse: "yes", generator: "no" };
+  // What the officer asks, as said out loud: the script for each language's recording.
+  const SAY = {
+    account: "Do you have a bank account, or a mobile money account?",
+    phone: "Do you have a phone? Is it a smartphone, or a small phone?",
+    records: "Do you write down your sales, in a book or on your phone?",
+    invested: "In the last year, did you buy any equipment or tools for your business?",
+    years: "How many years have you been doing this business?",
+    saves: "Do you save money regularly, in a bank, mobile money, ajo or esusu?",
+    registered: "Is your business registered, with CAC or with your market association?",
+    energy: "In the last three years, did you do anything to save power or fuel, like better bulbs, solar, or a better stove?",
+    tracks: "Do you keep track of how much of your goods spoil or get wasted?",
+    waste: "In a normal month, how much of what you buy gets wasted? Almost nothing, a little, a good part, or a lot?",
+    reuse: "Do you use your crates or bags again, or sell or give away what is left over?",
+    generator: "Do you run a generator?",
+  };
+  // Things an officer can check with their own eyes at the stall.
+  const SEEN = { energy: "Energy saving (bulbs, solar, stove)", waste: "Spoiled stock", reuse: "Crates or packaging reused", generator: "Generator" };
+  const PROMPTS = () => [...window.GKVoice.CONSENT, ...QS.map((q) => ({ id: `q_${q.k}`, label: q.q, say: SAY[q.k] }))];
+
+  // A small note beside a voice button, gone after a few seconds.
+  function flash(after, text) {
+    const old = after.parentNode && after.parentNode.querySelector(".vnote");
+    if (old) old.remove();
+    const n = h("span", { class: "vnote", text });
+    after.after(n);
+    setTimeout(() => n.remove(), 6000);
+  }
+  function playButton(promptId, getLang, label) {
+    const V = window.GKVoice;
+    const b = h("button", { class: "vbtn", type: "button" }, label || "▶ Play");
+    b.addEventListener("click", async () => {
+      if (b.classList.contains("on")) { V.stopPlaying(); return; }
+      const lang = getLang();
+      const v = await V.findVoice(lang, promptId);
+      if (!v) { flash(b, lang === "en" ? "No recording yet: read it out yourself." : `No ${V.langName(lang)} recording yet. Add it on Our voices.`); return; }
+      b.classList.add("on"); b.textContent = "■ Playing";
+      await V.play(v.src);
+      b.classList.remove("on"); b.textContent = label || "▶ Play";
+    });
+    return b;
+  }
+  function recordButton(label, onBlob) {
+    const V = window.GKVoice;
+    const b = h("button", { class: "vbtn rec", type: "button" }, `● ${label}`);
+    let r = null;
+    b.addEventListener("click", async () => {
+      if (b.disabled) return;
+      if (!r) {
+        try { r = await V.startRecording(); b.classList.add("on"); b.textContent = "■ Stop recording"; }
+        catch (e) { r = null; flash(b, e && e.name === "NotAllowedError" ? "Allow the microphone to record." : (e.message || "Could not record.")); }
+        return;
+      }
+      const blob = await r.stop(); r = null;
+      b.classList.remove("on"); b.textContent = "● Record again";
+      await onBlob(blob);
+      flash(b, `Saved (${blob.seconds || 1} s).`);
+    });
+    return b;
+  }
+
   function agentPage() {
+    const V = window.GKVoice;
+    let traderId = V.uid();
+    const st = { lang: store.get("gk_lang", "en"), A: null, B: null, seen: {}, n: 0 };
+    const lang = () => st.lang;
+    const me = session();
+    const recCount = h("span", { class: "chip" });
+    const showCount = () => { recCount.textContent = st.n ? `${st.n} recording${st.n === 1 ? "" : "s"} saved for the office` : "No recordings yet"; };
+
+    // 1. Her language and her permission.
+    const langSel = h("select", { class: "in" }, V.LANGS.map((l) => h("option", { value: l.id, text: l.name, selected: l.id === st.lang ? true : null })));
+    langSel.addEventListener("change", () => { st.lang = langSel.value; store.set("gk_lang", st.lang); });
+    const saveRec = async (blob, extra) => {
+      await V.addRecording(Object.assign({ traderId, lang: st.lang, blob, seconds: blob.seconds || 1, training: st.B === "yes", officer: me.name }, extra));
+      st.n++; showCount();
+    };
+    const consentRow = (key, promptId, title) => {
+      const state = h("span", { class: "chip" }, "Waiting for her answer");
+      const yes = h("button", { class: "tap yes", type: "button", "aria-label": "Yes, tapped by her" }, "✓");
+      const no = h("button", { class: "tap no", type: "button", "aria-label": "No, tapped by her" }, "✕");
+      const rec = recordButton("Record her spoken answer", (blob) => saveRec(blob, { kind: promptId, tap: st[key] }));
+      rec.hidden = true;
+      const set = (v) => {
+        st[key] = v;
+        yes.classList.toggle("on", v === "yes"); no.classList.toggle("on", v === "no");
+        state.textContent = v === "yes" ? "She tapped yes" : "She tapped no";
+        state.className = `chip ${v === "yes" ? "ok" : "bad"}`;
+        rec.hidden = !(st.A === "yes");
+        if (key === "B") V.forTrader(traderId).then((rs) => rs.forEach((r) => V.updateRecording(r.id, { training: v === "yes" })));
+        sync();
+      };
+      yes.addEventListener("click", () => set("yes")); no.addEventListener("click", () => set("no"));
+      return h("div", { class: "consent-row" },
+        h("div", { class: "ct" }, h("b", { text: title }), playButton(promptId, lang)),
+        h("div", { class: "taps" }, yes, no, state), rec);
+    };
+    const rowA = consentRow("A", "consent_a", "May we record her answers?");
+    const rowB = consentRow("B", "consent_b", "May we use her voice to teach the app her language?");
+    const consent = h("div", { class: "card consent" },
+      h("h2", { text: "1. Her language and permission" }),
+      h("p", { class: "sub", text: "Choose the language she understands. Play each message, then let her tap the tick or the cross herself. If she agrees to recording, record what she says so the office can confirm it." }),
+      h("label", { class: "f" }, "Her language", langSel),
+      h("div", { class: "consent-row" }, h("div", { class: "ct" }, h("b", { text: "Greeting" }), playButton("consent_intro", lang))),
+      rowA, rowB);
+
+    // 2. The questions, each with play, record and (where it can be seen) "I saw it".
+    const qRec = [];
     const form = h("form", { class: "grid", style: "gap:10px" },
       h("label", { class: "f" }, "Trader's name", h("input", { class: "in", name: "name", value: "Mama Bisi", required: true })),
       h("div", { class: "grid g2", style: "gap:10px" },
         h("label", { class: "f" }, "Business", h("select", { class: "in", name: "type" }, ["Food trader", "Farmer", "Food processor", "Tailor", "Shop owner", "Artisan", "Other"].map((t) => h("option", { text: t })))),
         h("label", { class: "f" }, "Market or LGA", h("input", { class: "in", name: "place", value: "Mile 12, Lagos" }))),
-      QS.map((q) => h("fieldset", { class: "q" }, h("legend", { text: q.q }), h("div", { class: "opts" }, q.o.map(([v, t], i) => h("label", {}, h("input", { type: "radio", name: q.k, value: v, checked: BISI[q.k] === v ? true : null }), t))),
-        q.note ? h("div", { class: "tiny muted", style: "margin-top:6px", text: q.note }) : null)));
-    const out = h("div", { class: "card result" });
+      QS.map((q) => {
+        const rec = recordButton("Record her answer", (blob) => saveRec(blob, { kind: "answer", q: q.k }));
+        qRec.push(rec);
+        const seen = SEEN[q.k] ? h("label", { class: "seen" }, h("input", { type: "checkbox", onchange: (e) => { st.seen[q.k] = e.target.checked; draw(); } }), "I saw this myself") : null;
+        return h("fieldset", { class: "q" }, h("legend", { text: q.q }),
+          h("div", { class: "vbtns" }, playButton(`q_${q.k}`, lang), rec, seen),
+          h("div", { class: "opts" }, q.o.map(([v, t]) => h("label", {}, h("input", { type: "radio", name: q.k, value: v, checked: BISI[q.k] === v ? true : null }), t))),
+          q.note ? h("div", { class: "tiny muted", style: "margin-top:6px", text: q.note }) : null);
+      }),
+      h("div", { class: "vbtns", style: "margin-top:4px" }, playButton("thanks", lang, "▶ Play the thank-you"), recCount));
+    const recNote = h("p", { class: "tiny muted" });
+    function sync() {
+      const ok = st.A === "yes";
+      qRec.forEach((b) => { b.disabled = !ok; b.title = ok ? "" : "Only after she taps yes to recording"; });
+      rowA.lastChild.hidden = !ok; rowB.lastChild.hidden = !ok;
+      recNote.textContent = st.A === "no" ? "She said no to recording: tap her answers only. Nothing she says is recorded." : st.A === "yes" ? (st.B === "yes" ? "Recording on. She agreed to help teach the app her language." : "Recording on, for her loan only. Her voice will not be used to teach the app.") : "Recording starts only after she taps yes to the first permission.";
+    }
+    form.prepend(recNote);
+
+    const out = h("div", {});
     const draw = () => {
       const a = Object.fromEntries(new FormData(form)); const r = scoreTrader(a); const [title, text] = recommend(r, a);
-      out.replaceChildren(h("h2", { text: a.name ? `${a.name}${a.place ? `, ${a.place}` : ""}` : "The trader" }), h("p", { class: "sub", text: a.type }),
+      const seen = Object.keys(st.seen).filter((k) => st.seen[k]).map((k) => SEEN[k]);
+      out.replaceChildren(h("h2", { text: a.name ? `${a.name}${a.place ? `, ${a.place}` : ""}` : "The trader" }), h("p", { class: "sub", text: `${a.type}. Spoke ${V.langName(st.lang)}.` }),
         h("div", { class: "scores" }, scoreCard("Green Score", r.G), scoreCard("Finance readiness", r.F, "fin")),
         h("div", { class: "reco" }, h("b", { text: title }), text),
         h("h3", { style: "margin-top:16px", text: "Why" }),
         h("ul", { class: "why" }, [...r.grn, ...r.fin].map(([p, w]) => h("li", { text: `+${p}: ${w}` }))),
-        h("p", { class: "tiny muted", style: "margin-top:12px", text: "A first screen for a loan officer, built from the model's findings. Not a credit decision. Gender, age, religion and ethnicity are never asked or scored." }),
-        h("div", { class: "btns", style: "margin-top:12px" }, h("button", { class: "btn leaf small", type: "button", onclick: () => save(a, r, title) }, "Save screening")));
+        h("p", { class: "small", style: "margin-top:10px" }, h("b", { text: "Seen by the officer: " }), seen.length ? seen.join(", ") : "nothing checked yet (her word only)"),
+        h("p", { class: "tiny muted", style: "margin-top:12px", text: "A first screen for a loan officer, built from the model's findings. Not a credit decision. Gender, age, religion and ethnicity are never asked or scored." }));
     };
+    // The save button lives outside the redrawn part, so a tap right after typing is never lost.
+    const saveBtn = h("button", { class: "btn leaf small", type: "button", onclick: () => {
+      const a = Object.fromEntries(new FormData(form)); const r = scoreTrader(a); const [title] = recommend(r, a);
+      save(a, r, title, Object.keys(st.seen).filter((k) => st.seen[k]).map((k) => SEEN[k]));
+    } }, "Save screening");
+    const result = h("div", { class: "card result" }, out, h("div", { class: "btns", style: "margin-top:12px" }, saveBtn));
     const saved = h("div", {});
-    const save = (a, r, title) => { const l = store.get("gk_screens", []); l.unshift({ name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, at: new Date().toISOString() }); store.set("gk_screens", l.slice(0, 30)); listSaved(); };
-    const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub", text: "Kept in this browser." }),
-      h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Business", "Green", "Finance", "Recommendation"].map((t) => h("th", { text: t })))),
-        h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.type }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { text: x.title }))))))) : ""); };
+    const save = async (a, r, title, seen) => {
+      const l = store.get("gk_screens", []);
+      l.unshift({ id: traderId, name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, lang: st.lang, consentA: st.A, consentB: st.B, seen, recordings: st.n, officer: me.name, at: new Date().toISOString() });
+      store.set("gk_screens", l.slice(0, 30));
+      (await V.forTrader(traderId)).forEach((x) => V.updateRecording(x.id, { traderName: a.name || "Trader" }));
+      agentPage();
+    };
+    const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub", text: "Kept in this browser. Recordings wait on the To translate page." }),
+      h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Language", "Green", "Finance", "Recordings", "Recommendation"].map((t) => h("th", { text: t })))),
+        h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.lang ? V.langName(x.lang) : "English" }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { class: "num", text: x.recordings || 0 }), h("td", { text: x.title }))))))) : ""); };
     form.addEventListener("input", draw); form.addEventListener("change", draw);
-    const content = h("div", {}, h("div", { class: "agent" }, h("div", { class: "card" }, h("h2", { text: "Screen a trader" }), h("p", { class: "sub", text: "Ask these questions in the market. The scores update as you answer." }), form), out), saved);
-    shell("#/agent", content, "Field screen", "For loan officers and field agents: score one trader in a few minutes.");
-    draw(); listSaved();
+    const content = h("div", {}, consent, h("div", { class: "agent", style: "margin-top:16px" }, h("div", { class: "card" }, h("h2", { text: "2. Ask the questions" }), h("p", { class: "sub", text: "Play each question in her language, or ask it yourself. Tap her answers; she can point at them. The scores update as you go." }), form), result), saved);
+    shell("#/agent", content, "Field screen", "For loan officers and field agents: talk to a trader in her language and score her in a few minutes.");
+    sync(); showCount(); draw(); listSaved();
+  }
+
+  // ---------- our voices: record the messages once per language ----------
+  function voicesPage() {
+    const V = window.GKVoice;
+    let lang = store.get("gk_vlang", "yo");
+    const me = session();
+    const speaker = h("input", { class: "in", value: store.get("gk_speaker", me.name || ""), placeholder: "Your name" });
+    const langSel = h("select", { class: "in" }, V.LANGS.map((l) => h("option", { value: l.id, text: l.name, selected: l.id === lang ? true : null })));
+    const progress = h("span", { class: "chip" });
+    const list = h("div", { class: "grid", style: "gap:10px;margin-top:12px" });
+    const ext = (t) => (/mp4|aac|m4a/.test(t) ? "m4a" : /ogg/.test(t) ? "ogg" : "webm");
+    langSel.addEventListener("change", () => { lang = langSel.value; store.set("gk_vlang", lang); draw(); });
+    async function row(p) {
+      const v = await V.findVoice(lang, p.id);
+      const status = h("div", { class: "tiny muted", text: v ? `Recorded by ${v.speaker}, version ${v.version}${v.shipped ? ", in the app for every officer" : ", on this device"}` : "Not recorded yet" });
+      const rec = h("button", { class: "vbtn rec", type: "button" }, v ? "● Record again" : "● Record");
+      let r = null;
+      rec.addEventListener("click", async () => {
+        if (!r) {
+          if (!speaker.value.trim()) { speaker.focus(); status.textContent = "Write your name first, so we know who recorded it."; return; }
+          try { r = await V.startRecording(); rec.classList.add("on"); rec.textContent = "■ Stop"; } catch (e) { r = null; status.textContent = e && e.name === "NotAllowedError" ? "Allow the microphone to record." : (e.message || "Could not record."); }
+          return;
+        }
+        const blob = await r.stop(); r = null;
+        store.set("gk_speaker", speaker.value.trim());
+        await V.saveVoice(lang, p.id, blob, speaker.value.trim());
+        draw();
+      });
+      const play = v ? h("button", { class: "vbtn", type: "button", onclick: () => V.play(v.src) }, "▶ Play") : null;
+      const dl = v && v.blob ? h("a", { class: "vbtn", href: v.src, download: `greenkudi-${lang}-${p.id}-v${v.version}.${ext(v.blob.type)}` }, "Download") : null;
+      return h("div", { class: "card vrow" }, h("b", { text: p.label }),
+        h("p", { class: "say", text: lang === "en" ? `Say: “${p.say}”` : `Say this in ${V.langName(lang)}: “${p.say}”` }), status, h("div", { class: "vbtns" }, rec, play, dl));
+    }
+    async function draw() {
+      const rows = await Promise.all(PROMPTS().map(row));
+      list.replaceChildren(...rows);
+      const done = rows.filter((n) => !/Not recorded/.test(n.querySelector(".tiny").textContent)).length;
+      progress.textContent = `${done} of ${rows.length} recorded in ${V.langName(lang)}`;
+    }
+    const content = h("div", {},
+      h("div", { class: "card" },
+        h("h2", { text: "Record our messages, once per language" }),
+        h("p", { class: "sub", text: "A colleague who speaks the language (for example Amara for Igbo) records the greeting, the two permissions, the thank-you and the 12 questions. Officers then play them to traders in the market, so every trader hears the same clear words." }),
+        h("div", { class: "grid g2", style: "gap:10px" }, h("label", { class: "f" }, "Language", langSel), h("label", { class: "f" }, "Your name", speaker)),
+        h("div", { class: "vbtns", style: "margin-top:10px" }, progress),
+        h("p", { class: "tiny muted", style: "margin-top:10px", text: "Speak slowly and clearly, in a quiet room. Say the meaning naturally, not word for word. Each new recording gets a new version number, so we always know what a trader heard. In this prototype, recordings stay on this device: download them and send them to the GreenKudi team to put them in the app for every officer." })),
+      list);
+    shell("#/voices", content, "Our voices", "Our own people, recording our messages in Nigeria's languages.");
+    draw();
+  }
+
+  // ---------- to translate: the office listens, writes it in English, confirms permission ----------
+  async function translatePage() {
+    const V = window.GKVoice;
+    const me = session();
+    let filter = store.get("gk_tfilter", "pending");
+    const content = h("div", {}, h("p", { class: "muted", text: "Loading recordings..." }));
+    shell("#/translate", content, "To translate", "For office staff who speak the trader's language: listen, write it in English, and confirm her permission.");
+    const screens = store.get("gk_screens", []);
+    const nameOf = (r) => r.traderName || (screens.find((x) => x.id === r.traderId) || {}).name || "Screening not saved yet";
+    const what = (r) => r.kind === "consent_a" ? "Her answer to permission 1: may we record her answers?" : r.kind === "consent_b" ? "Her answer to permission 2: may we use her voice to teach the app?" : `Her answer to: ${(QS.find((q) => q.k === r.q) || { q: r.q }).q}`;
+    const fmt = (sec) => sec >= 60 ? `${Math.floor(sec / 60)} min ${sec % 60} s` : `${sec} s`;
+
+    async function draw() {
+      const recs = (await V.recordings()).sort((a, b) => (a.at < b.at ? 1 : -1));
+      const counters = h("div", { class: "grid g4" }, V.LANGS.map((l) => {
+        const rs = recs.filter((r) => r.lang === l.id);
+        const ok = rs.filter((r) => r.status === "checked" && r.training && r.blob);
+        return h("div", { class: "score" }, h("div", { class: "lab", text: l.name }), h("b", { style: "font-size:28px", text: String(ok.length) }),
+          h("div", { class: "note", text: `checked recordings for training (${fmt(ok.reduce((t, r) => t + (r.seconds || 0), 0))}). ${rs.filter((r) => r.status === "pending").length} waiting.` }));
+      }));
+      const tabs = h("div", { class: "seg-tabs", style: "margin:16px 0 10px" }, [["pending", "Waiting"], ["checked", "Checked"], ["all", "All"]].map(([k, t]) =>
+        h("button", { type: "button", class: filter === k ? "on" : null, onclick: () => { filter = k; store.set("gk_tfilter", k); draw(); } }, t)));
+      const shown = recs.filter((r) => filter === "all" || r.status === filter || (filter === "checked" && r.status === "unclear"));
+      const items = shown.length ? shown.map(item) : [h("div", { class: "card" }, h("p", { class: "muted", text: filter === "pending" ? "Nothing waiting. New recordings from the field screen appear here." : "Nothing here yet." }))];
+      content.replaceChildren(
+        h("div", { class: "card" }, h("h2", { text: "Recordings that can teach our model" }),
+          h("p", { class: "sub", text: "Only recordings checked by a person, from traders who agreed, count. This is the start of our own model for Nigerian languages." }), counters),
+        tabs, h("div", { class: "grid", style: "gap:12px" }, items));
+    }
+
+    function item(r) {
+      const isConsent = r.kind === "consent_a" || r.kind === "consent_b";
+      const audio = r.blob ? h("audio", { controls: true, preload: "none", src: URL.createObjectURL(r.blob) }) : h("p", { class: "tiny muted", text: "Recording deleted." });
+      const english = h("textarea", { class: "in", rows: 2, placeholder: "What she said, in English" }, r.english || "");
+      const heard = h("div", { class: "opts" }, [["yes", "She said yes"], ["no", "She said no"]].map(([v, t]) => h("label", {}, h("input", { type: "radio", name: `heard-${r.id}`, value: v, checked: r.heard === v ? true : null }), t)));
+      const msg = h("p", { class: "tiny", style: "margin-top:6px" });
+      const check = async () => {
+        const hv = (heard.querySelector("input:checked") || {}).value;
+        if (isConsent && !hv) { msg.textContent = "Choose what she said."; return; }
+        if (!isConsent && !english.value.trim()) { msg.textContent = "Write what she said in English first."; return; }
+        await V.updateRecording(r.id, { status: "checked", english: english.value.trim(), heard: hv || null, checkedBy: me.name, checkedAt: new Date().toISOString() });
+        if (hv === "no" && r.kind === "consent_a") {
+          // She did not agree to recording: delete everything recorded from her, keep only the fact of her "no".
+          for (const x of await V.forTrader(r.traderId)) {
+            if (x.id === r.id) await V.updateRecording(x.id, { blob: null, training: false });
+            else await V.deleteRecording(x.id);
+          }
+        } else if (hv === "no" && r.kind === "consent_b") {
+          for (const x of await V.forTrader(r.traderId)) await V.updateRecording(x.id, { training: false });
+        }
+        draw();
+      };
+      const unclear = async () => { await V.updateRecording(r.id, { status: "unclear", checkedBy: me.name, checkedAt: new Date().toISOString() }); draw(); };
+      const done = r.status !== "pending";
+      return h("div", { class: "card trow" },
+        h("div", { class: "trhead" }, h("b", { text: nameOf(r) }), h("span", { class: "chip", text: V.langName(r.lang) }),
+          r.status === "checked" ? h("span", { class: "chip ok", text: `Checked by ${r.checkedBy || "the office"}` }) : r.status === "unclear" ? h("span", { class: "chip bad", text: "Unclear: ask again" }) : h("span", { class: "chip", text: "Waiting" })),
+        h("p", { class: "small", style: "margin:6px 0", text: what(r) }),
+        r.tap ? h("p", { class: "tiny muted", text: `On the screen she tapped: ${r.tap}.` }) : null,
+        audio,
+        isConsent ? heard : english,
+        h("p", { class: "tiny muted", style: "margin-top:6px", text: `${r.training ? "She agreed: can teach the model once checked." : "Not for training: her loan only."} Recorded by ${r.officer || "an officer"}, ${new Date(r.at).toLocaleString()}.` }),
+        done ? null : h("div", { class: "btns", style: "margin-top:8px" }, h("button", { class: "btn leaf small", type: "button", onclick: check }, "Save as checked"), h("button", { class: "btn ghost small", type: "button", onclick: unclear }, "Unclear: ask again")),
+        msg);
+    }
+    draw();
   }
 
   // ---------- router ----------
-  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/method": methodPage };
+  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/voices": voicesPage, "#/translate": translatePage, "#/method": methodPage };
   const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/impact": impactPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
   function route() {
     hideTip();
