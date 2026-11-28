@@ -314,7 +314,7 @@
   // ---------- the app shell ----------
   function shell(active, content, title, sub, extra) {
     const me = session();
-    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
+    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/traders", "Traders"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
     root.replaceChildren(h("div", { class: "app" },
       h("aside", { class: "side" },
         h("a", { class: "logo", href: "#/" }, h("img", { src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" })),
@@ -665,18 +665,142 @@
     const saved = h("div", {});
     const save = async (a, r, title, seen) => {
       const l = store.get("gk_screens", []);
-      l.unshift({ id: traderId, name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, lang: st.lang, consentA: st.A, consentB: st.B, seen, recordings: st.n, officer: me.name, at: new Date().toISOString() });
-      store.set("gk_screens", l.slice(0, 30));
+      const answers = Object.fromEntries(QS.map((q) => [q.k, a[q.k] || ""]));
+      l.unshift({ id: traderId, name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, lang: st.lang, consentA: st.A, consentB: st.B, seen, recordings: st.n, officer: me.name, at: new Date().toISOString(), answers });
+      store.set("gk_screens", l.slice(0, 500));
       (await V.forTrader(traderId)).forEach((x) => V.updateRecording(x.id, { traderName: a.name || "Trader" }));
       agentPage();
     };
-    const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub", text: "Kept in this browser. Recordings wait on the To translate page." }),
+    const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub" }, "Kept in this browser. Compare, decide and download them on the ", h("a", { href: "#/traders", text: "Traders page" }), ". Recordings wait on the To translate page."),
       h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Language", "Green", "Finance", "Recordings", "Recommendation"].map((t) => h("th", { text: t })))),
         h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.lang ? V.langName(x.lang) : "English" }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { class: "num", text: x.recordings || 0 }), h("td", { text: x.title }))))))) : ""); };
     form.addEventListener("input", draw); form.addEventListener("change", draw);
     const content = h("div", {}, consent, h("div", { class: "agent", style: "margin-top:16px" }, h("div", { class: "card" }, h("h2", { text: "2. Ask the questions" }), h("p", { class: "sub", text: "Play each question in her language, or ask it yourself. Tap her answers; she can point at them. The scores update as you go." }), form), result), saved);
     shell("#/agent", content, "Field screen", "For loan officers and field agents: talk to a trader in her language and score her in a few minutes.");
     sync(); showCount(); draw(); listSaved();
+  }
+
+  // ---------- traders: every respondent, their answers and scores; compare, decide, download ----------
+  const ansLabel = (k, v) => { const q = QS.find((x) => x.k === k); const o = q && q.o.find(([val]) => val === v); return o ? o[1] : v ? v : "Not recorded"; };
+  const DECISIONS = { fund: "Fund", decline: "Decline", later: "Screen again later" };
+  const decisionText = (x) => x.decision ? `${DECISIONS[x.decision.status]} (${x.decision.by}, ${new Date(x.decision.at).toLocaleDateString("en-GB")})` : "Not decided";
+  const EXAMPLES = [
+    { name: "Mama Bisi (example)", place: "Mile 12, Lagos", type: "Food trader", lang: "yo", answers: BISI },
+    { name: "Mama Ngozi (example)", place: "Mile 12, Lagos", type: "Food trader", lang: "ig", answers: { account: "yes", phone: "smart", records: "yes", invested: "yes", years: "5", saves: "yes", registered: "yes", energy: "yes", tracks: "yes", waste: "15", reuse: "yes", generator: "yes" } },
+    { name: "Baba Musa (example)", place: "Mile 12, Lagos", type: "Food trader", lang: "ha", answers: { account: "no", phone: "basic", records: "no", invested: "no", years: "2", saves: "no", registered: "no", energy: "no", tracks: "no", waste: "31", reuse: "no", generator: "yes" } },
+  ];
+  function tradersCSV(list) {
+    const head = ["Screened on", "Trader", "Business", "Market or LGA", "Language", "Officer", "Green Score", "Finance readiness", "Recommendation", "Decision", "Permission to record", "Permission to teach the app", "Seen by the officer", "Recordings", ...QS.map((q) => q.q)];
+    const rows = list.map((x) => [new Date(x.at).toLocaleString("en-GB"), x.name, x.type, x.place, window.GKVoice.langName(x.lang || "en"), x.officer || "", x.G, x.F, x.title, decisionText(x),
+      x.consentA || "not asked", x.consentB || "not asked", (x.seen || []).join("; "), x.recordings || 0, ...QS.map((q) => x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded")]);
+    return window.GKExport.csv([head, ...rows]);
+  }
+  function tradersPDF(list) {
+    const P = window.GKExport.pdfDoc();
+    P.text("GreenKudi screening report", { size: 20, bold: true, color: "#0b3b12" });
+    P.text(`${list.length} trader${list.length === 1 ? "" : "s"}. Made ${new Date().toLocaleString("en-GB")} by ${session().name || "GreenKudi"}.`, { size: 10, color: "#5b6f62" });
+    P.gap(6);
+    P.row(["Trader", "Market", "Green", "Finance", "Recommendation", "Decision"], { bold: true, widths: [110, 85, 45, 50, 120, 89.28] });
+    list.forEach((x) => P.row([x.name, x.place || "", String(x.G), String(x.F), x.title, decisionText(x)], { widths: [110, 85, 45, 50, 120, 89.28] }));
+    list.forEach((x) => {
+      P.newPage();
+      P.text(x.name, { size: 16, bold: true, color: "#0b3b12" });
+      P.text(`${x.type || ""}, ${x.place || ""}. Spoke ${window.GKVoice.langName(x.lang || "en")}. Screened ${new Date(x.at).toLocaleString("en-GB")}${x.officer ? ` by ${x.officer}` : ""}.`, { size: 10, color: "#5b6f62" });
+      P.gap(4);
+      P.bar("Green Score", x.G, "#23a201");
+      P.bar("Finance readiness", x.F, "#b8872a");
+      P.gap(6);
+      P.text(x.title, { size: 11.5, bold: true });
+      P.text(`Decision: ${decisionText(x)}`, { size: 10 });
+      P.text(`Permissions: record her answers: ${x.consentA || "not asked"}; teach the app her language: ${x.consentB || "not asked"}. Recordings: ${x.recordings || 0}.`, { size: 10 });
+      P.text(`Seen by the officer: ${(x.seen || []).length ? x.seen.join(", ") : "nothing checked (her word only)"}`, { size: 10 });
+      P.rule();
+      P.row(["Question", "Her answer"], { bold: true, widths: [330, 169.28] });
+      QS.forEach((q) => P.row([q.q, x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded"], { widths: [330, 169.28] }));
+      P.gap(10);
+      P.text("A first screen for a loan officer, built from the model's findings. Not a credit decision. Gender, age, religion and ethnicity are never asked or scored.", { size: 8.5, color: "#5b6f62" });
+    });
+    return P.blob("GreenKudi screening report");
+  }
+
+  function tradersPage() {
+    const V = window.GKVoice, X = window.GKExport, me = session();
+    let sort = store.get("gk_tsort", "G"), market = "all", picked = new Set(), open = null;
+    const content = h("div", {});
+    const stamp = () => new Date().toISOString().slice(0, 10);
+    function list() { return store.get("gk_screens", []); }
+    function setList(l) { store.set("gk_screens", l); }
+    function decide(id, status) { const l = list(); const x = l.find((t) => t.id === id); if (x) { x.decision = { status, by: me.name || "Lender", at: new Date().toISOString() }; setList(l); } draw(); }
+    function addExamples() {
+      const l = list();
+      EXAMPLES.forEach((e, i) => {
+        if (l.some((x) => x.name === e.name)) return;
+        const r = scoreTrader(e.answers); const [title] = recommend(r, e.answers);
+        l.push({ id: `example-${i}`, name: e.name, place: e.place, type: e.type, lang: e.lang, G: r.G, F: r.F, title, answers: e.answers, consentA: null, consentB: null, seen: [], recordings: 0, officer: "Example data", at: new Date(Date.now() - (i + 1) * 3600e3).toISOString() });
+      });
+      setList(l); draw();
+    }
+    function card(x) {
+      const isOpen = open === x.id;
+      const pick = h("input", { type: "checkbox", "aria-label": `Compare ${x.name}`, checked: picked.has(x.id) ? true : null, onchange: (e) => { e.target.checked ? picked.add(x.id) : picked.delete(x.id); draw(); } });
+      return h("div", { class: "card trader" },
+        h("div", { class: "trtop" },
+          h("label", { class: "pick" }, pick),
+          h("button", { class: "trname", type: "button", "aria-expanded": isOpen ? "true" : "false", onclick: () => { open = isOpen ? null : x.id; draw(); } },
+            h("b", { text: x.name }), h("span", { class: "muted small", text: `${x.type || ""}${x.place ? `, ${x.place}` : ""}. ${V.langName(x.lang || "en")}.` })),
+          h("div", { class: "trscores" }, h("span", { class: "chip ok", text: `Green ${x.G}` }), h("span", { class: "chip gold", text: `Finance ${x.F}` }))),
+        h("p", { class: "small", style: "margin:8px 0 0" }, h("b", { text: x.title }), x.decision ? h("span", { class: `chip ${x.decision.status === "fund" ? "ok" : x.decision.status === "decline" ? "bad" : ""}`, style: "margin-left:8px", text: decisionText(x) }) : null),
+        isOpen ? h("div", { class: "trdetail" },
+          h("table", { class: "t" }, h("tbody", {}, QS.map((q) => h("tr", {}, h("td", { text: q.q }), h("td", { class: "ans", text: x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded" }))))),
+          h("p", { class: "tiny muted", style: "margin-top:8px", text: `Permissions: record ${x.consentA || "not asked"}, teach the app ${x.consentB || "not asked"}. Recordings: ${x.recordings || 0}. Seen by the officer: ${(x.seen || []).length ? x.seen.join(", ") : "nothing checked"}. Screened ${new Date(x.at).toLocaleString("en-GB")}${x.officer ? ` by ${x.officer}` : ""}.` }),
+          h("div", { class: "btns", style: "margin-top:10px" },
+            h("button", { class: "btn leaf small", type: "button", onclick: () => decide(x.id, "fund") }, "Fund"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => decide(x.id, "later") }, "Screen again later"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => decide(x.id, "decline") }, "Decline"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => X.save(`greenkudi-${x.name.replace(/[^A-Za-z0-9]+/g, "-")}-${stamp()}.pdf`, tradersPDF([x])) }, "Download PDF"))) : null);
+    }
+    function compare(sel) {
+      if (sel.length < 2) return null;
+      return h("div", { class: "card", style: "margin-bottom:14px" }, h("h2", { text: "Side by side" }),
+        h("div", { class: "scroll" }, h("table", { class: "t cmp" },
+          h("thead", {}, h("tr", {}, h("th", { text: "" }), sel.map((x) => h("th", { text: x.name })))),
+          h("tbody", {},
+            h("tr", { class: "hl" }, h("td", { text: "Green Score" }), sel.map((x) => h("td", { class: "num", text: x.G }))),
+            h("tr", { class: "hl" }, h("td", { text: "Finance readiness" }), sel.map((x) => h("td", { class: "num", text: x.F }))),
+            h("tr", {}, h("td", { text: "Recommendation" }), sel.map((x) => h("td", { text: x.title }))),
+            QS.map((q) => h("tr", {}, h("td", { text: q.q }), sel.map((x) => h("td", { text: x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded" })))),
+            h("tr", {}, h("td", { text: "Seen by the officer" }), sel.map((x) => h("td", { text: (x.seen || []).join(", ") || "Nothing checked" })))))),
+        h("div", { class: "btns", style: "margin-top:10px" },
+          h("button", { class: "btn ghost small", type: "button", onclick: () => X.save(`greenkudi-compare-${stamp()}.pdf`, tradersPDF(sel)) }, "Download these as PDF"),
+          h("button", { class: "btn ghost small", type: "button", onclick: () => { picked.clear(); draw(); } }, "Clear")));
+    }
+    function draw() {
+      const all = list();
+      const markets = [...new Set(all.map((x) => x.place).filter(Boolean))].sort();
+      let shown = all.filter((x) => market === "all" || x.place === market);
+      const by = { G: (a, b) => b.G - a.G || b.F - a.F, F: (a, b) => b.F - a.F || b.G - a.G, date: (a, b) => (a.at < b.at ? 1 : -1), name: (a, b) => a.name.localeCompare(b.name) };
+      shown = shown.slice().sort(by[sort] || by.G);
+      const sel = all.filter((x) => picked.has(x.id));
+      const counts = { all: shown.length, fund: shown.filter((x) => x.decision && x.decision.status === "fund").length, prio: shown.filter((x) => /Priority/.test(x.title)).length };
+      const sortSel = h("select", { class: "in" }, [["G", "Green Score, highest first"], ["F", "Finance readiness, highest first"], ["date", "Newest first"], ["name", "Name, A to Z"]].map(([v, t]) => h("option", { value: v, text: t, selected: v === sort ? true : null })));
+      sortSel.addEventListener("change", () => { sort = sortSel.value; store.set("gk_tsort", sort); draw(); });
+      const mkSel = h("select", { class: "in" }, h("option", { value: "all", text: "All markets" }), markets.map((m) => h("option", { value: m, text: m, selected: m === market ? true : null })));
+      mkSel.addEventListener("change", () => { market = mkSel.value; draw(); });
+      content.replaceChildren(
+        h("div", { class: "card", style: "margin-bottom:14px" },
+          h("div", { class: "grid g3", style: "gap:10px;align-items:end" }, h("label", { class: "f" }, "Market", mkSel), h("label", { class: "f" }, "Sort by", sortSel),
+            h("div", { class: "btns" },
+              h("button", { class: "btn leaf small", type: "button", disabled: shown.length ? null : true, onclick: () => X.save(`greenkudi-traders-${stamp()}.csv`, tradersCSV(shown)) }, "Download CSV"),
+              h("button", { class: "btn ghost small", type: "button", disabled: shown.length ? null : true, onclick: () => X.save(`greenkudi-traders-${stamp()}.pdf`, tradersPDF(shown)) }, "Download PDF"))),
+          h("p", { class: "small muted", style: "margin-top:10px", text: `${counts.all} trader${counts.all === 1 ? "" : "s"} screened, ${counts.prio} marked priority, ${counts.fund} funded. Tick two or three to compare them side by side.` })),
+        compare(sel),
+        shown.length ? h("div", { class: "grid", style: "gap:10px" }, shown.map(card))
+          : h("div", { class: "card" }, h("p", { text: "No traders yet. Screen traders on the Field screen and they appear here." }),
+            h("div", { class: "btns" }, h("a", { class: "btn leaf small", href: "#/agent", text: "Open the field screen" }), h("button", { class: "btn ghost small", type: "button", onclick: addExamples }, "Add three example traders"))),
+        h("p", { class: "tiny muted", style: "margin-top:12px", text: "Prototype: screenings are kept in this browser. A shared, encrypted database for every officer is the next step. The score is a first screen, not a credit decision." }));
+    }
+    shell("#/traders", content, "Traders", "Everyone you have screened, with their answers and scores. Compare them, decide, and download.");
+    draw();
   }
 
   // ---------- our voices: record the messages once per language ----------
@@ -798,7 +922,7 @@
   }
 
   // ---------- router ----------
-  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/voices": voicesPage, "#/translate": translatePage, "#/method": methodPage };
+  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/traders": tradersPage, "#/voices": voicesPage, "#/translate": translatePage, "#/method": methodPage };
   const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/impact": impactPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
   function route() {
     hideTip();

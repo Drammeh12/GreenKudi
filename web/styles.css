@@ -268,3 +268,16 @@ footer.foot .sp { flex: 1; }
 .trow .opts label { display: inline-flex; gap: 6px; align-items: center; border: 1.5px solid var(--line-2); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
 .trow .opts input { accent-color: var(--leaf); }
 .trow .opts label:has(input:checked) { border-color: var(--leaf); background: var(--leaf-soft); color: var(--forest); font-weight: 650; }
+
+/* traders */
+.trader .trtop { display: flex; align-items: center; gap: 12px; }
+.trader .pick input { width: 18px; height: 18px; accent-color: var(--leaf); }
+.trader .trname { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.trader .trname b { font-size: 16px; }
+.trader .trscores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip.gold { background: var(--gold-soft); color: #8a6214; }
+.trdetail { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.trdetail td.ans { font-weight: 650; color: var(--forest); white-space: nowrap; }
+table.cmp td, table.cmp th { vertical-align: top; }
+table.cmp tr.hl td { font-weight: 700; color: var(--forest); }
+@media (max-width: 560px) { .trader .trtop { flex-wrap: wrap; } .trader .trscores { width: 100%; justify-content: flex-start; padding-left: 30px; } .trdetail td.ans { white-space: normal; } }
