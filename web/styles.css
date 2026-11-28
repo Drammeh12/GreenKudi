@@ -40,7 +40,7 @@ p { margin: 0 0 12px; }
 /* top bar */
 .top { background: rgba(255, 255, 255, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
 .top .wrap { display: flex; align-items: center; gap: 18px; height: 66px; }
-.top .logo img { height: 34px; display: block; }
+.top .logo img { height: 40px; display: block; }
 .top nav { display: flex; gap: 4px; margin-left: auto; align-items: center; flex-wrap: wrap; }
 .top nav a { text-decoration: none; color: var(--ink-2); padding: 8px 12px; border-radius: 999px; font-weight: 550; font-size: 15px; }
 .top nav a:hover, .top nav a.on { background: var(--leaf-soft); color: var(--forest); }
@@ -225,7 +225,7 @@ table.t td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-a
 .team b { display: block; color: var(--forest); }
 footer.foot { border-top: 1px solid var(--line); background: #fff; }
 footer.foot .wrap { padding-top: 22px; padding-bottom: 28px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; color: var(--muted); font-size: 14px; }
-footer.foot img { height: 24px; }
+footer.foot img { height: 28px; }
 footer.foot a { color: var(--muted); }
 footer.foot .sp { flex: 1; }
 
