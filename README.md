@@ -17,6 +17,11 @@ Then it points lenders to the **green but excluded**.
 - **Credit and green go together.** Across 162 economies, firm credit and energy-saving are correlated (Spearman 0.42), and still 0.40 after removing power and weather conditions. A correlation, not proof of cause.
 - **Nigeria is "green but excluded".** Green Score 79, Finance Score 26: 41% of Nigerian firms adopted energy-saving measures, yet only 21% have a bank loan or credit line (World Bank Enterprise Survey, Nigeria 2025).
 
+## Demo
+
+- Demo video (1 min 36 s, captions): [`docs/greenkudi-demo.mp4`](docs/greenkudi-demo.mp4)
+- Analysis notebook with outputs: [`notebooks/greenkudi_analysis.ipynb`](notebooks/greenkudi_analysis.ipynb)
+
 ## Data
 
 | Source | Used for |
