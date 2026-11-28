@@ -216,3 +216,10 @@ body.g-lock { overflow: hidden; }
 .gk-meter i { display: block; height: 100%; background: #3fc21a; border-radius: 5px; }
 .gk-meter i.gold { background: #d4a017; }
 .gk-meter b { font-size: 13px; }
+.gk-langs { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 8px; }
+.gk-langs span { font-size: 10.5px; padding: 4px 8px; border-radius: 999px; border: 1px solid #1d4a22; color: #b9d9b0; }
+.gk-langs span.on { background: #23a201; border-color: #23a201; color: #fff; font-weight: 700; }
+.gk-taps { display: flex; gap: 10px; margin: 8px 0; }
+.gk-taps span { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; font-weight: 800; border: 1.5px solid #1d4a22; }
+.gk-taps .y { background: #23a201; border-color: #23a201; color: #fff; }
+.gk-taps .n { color: #f08a75; }

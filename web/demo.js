@@ -13,6 +13,8 @@
     { hash: "#/where", text: "Where to lend ranks the markets that are green but excluded, and shows what drives credit, so lenders know what to look for.", scroll: 1200 },
     { hash: "#/agent", text: "The field screen is for loan officers in the market. They score one trader on a phone in a few minutes. We never ask about gender, age, religion or ethnicity.", scroll: 700 },
     { hash: "#/agent", text: "Mama Bisi, our example trader, scores 70 on green and 36 on finance. Priority: a green starter loan.", scroll: 1400 },
+    { hash: "#/agent", text: "If the trader does not speak English, the officer plays our recorded questions in Pidgin, Yoruba, Igbo or Hausa. She taps yes or no herself to agree to be recorded, and a colleague in the office checks her answers in English.", scroll: -2000 },
+    { hash: "#/translate", text: "Every checked recording from a trader who agreed helps us build our own model for Nigerian languages.", scroll: 300 },
     { hash: "#/method", text: "Our honesty check removes generators from the score, because power outages explain them, not good choices.", scroll: 900 },
     { hash: "#/impact", text: "The impact page shows what we measured, and a pilot scenario with every assumption visible.", scroll: 900 },
     { hash: "#/data", text: "Every source, cleaning step and limit is published on GitHub.", scroll: 700 },

@@ -84,6 +84,20 @@
         },
       },
       {
+        title: "Her language", pose: "point",
+        say: "What if Mama Ngozi speaks only Igbo, and the officer speaks only English? Our own people record our questions once in each language: Pidgin, Yoruba, Igbo and Hausa. In the market, the officer taps play. Mama Ngozi taps yes or no herself, to agree to be recorded, and to help teach the app her language. Back in the office, a colleague who speaks Igbo writes her answers in English and checks her yes. If she said no, her recordings are deleted. Every checked recording helps us build our own model for Nigerian languages.",
+        async build(screen, api) {
+          const langs = hidden(el("div", { class: "gk-langs" }, ["English", "Pidgin", "Yorùbá", "Igbo", "Hausa"].map((l) => el("span", { class: l === "Igbo" ? "on" : "", text: l }))));
+          const play = btn("▶ Play the question in Igbo");
+          const taps = hidden(el("div", { class: "gk-taps" }, el("span", { class: "y", text: "✓" }), el("span", { class: "n", text: "✕" })));
+          const office = hidden(row("g", "Office check, in English", "“Yes, I bought a small solar panel.”", "Yes", "g"));
+          const train = hidden(el("div", { class: "ls-toast", text: "Igbo recordings for our model: +1" }));
+          screen.append(bar("Her language"), body(el("div", { class: "ls-h", text: "Mama Ngozi speaks Igbo" }), langs, play, taps, office, train));
+          await api.wait(600); await api.reveal(langs); await api.wait(700); await api.tap(play);
+          await api.wait(600); await api.reveal(taps); await api.wait(900); await api.reveal(office); await api.wait(900); await api.reveal(train);
+        },
+      },
+      {
         title: "Why it matters", pose: "cheer",
         say: "Where more firms get credit, more firms save energy: across 162 countries the two rise together. GreenKudi helps lenders put money where it grows businesses and cuts waste, for SDG 12, responsible consumption and production. Built by Team Bash Wolves. Thank you for watching.",
         async build(screen, api) {
