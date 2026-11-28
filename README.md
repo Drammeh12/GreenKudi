@@ -19,7 +19,7 @@ Then it points lenders to the **green but excluded**.
 
 ## Demo
 
-- Demo video (1 min 36 s, captions): [`docs/greenkudi-demo.mp4`](docs/greenkudi-demo.mp4)
+- Demo video (2 min 28 s, voiceover and captions): [`docs/greenkudi-demo.mp4`](docs/greenkudi-demo.mp4)
 - Analysis notebook with outputs: [`notebooks/greenkudi_analysis.ipynb`](notebooks/greenkudi_analysis.ipynb)
 
 ## Data
