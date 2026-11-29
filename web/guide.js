@@ -103,7 +103,7 @@
   // Voice names that are known to be female or male, across Chrome, Edge,
   // Safari, Android and Windows. Nigerian voices (Ezinne, Abeo) come first.
   const FEMALE = /ezinne|female|woman|zira|aria|jenny|sonia|libby|natasha|clara|emma|ava|samantha|karen|moira|tessa|serena|fiona|victoria|susan|hazel|heera|catherine|allison|joanna|amy|salli|kimberly|google us english|denise|elsa|julie|amelie|aurelie|celine/i;
-  const MALE = /abeo|\bmale\b|\bman\b|guy|ryan|davis|tony|brian|christopher|eric|roger|steffan|william|daniel|alex|fred|thomas|arthur|oliver|david|mark|george|james|rishi|aaron|tom|henri|paul|claude|remy|gerard/i;
+  const MALE = /abeo|\bmale\b|\bman\b|guy|ryan|davis|tony|brian|christopher|eric|roger|steffan|william|daniel|alex|fred|thomas|arthur|oliver|david|mark|george|james|rishi|aaron|tom|henri|paul|remy|gerard/i;
 
   /** The clearest voice for the language and the chosen presenter (female or male). */
   function pickVoice(lang, gender) {
