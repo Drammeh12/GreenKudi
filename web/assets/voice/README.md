@@ -7,8 +7,8 @@ them, put the files here and list them in `manifest.json`:
 ```json
 {
   "yo": {
-    "consent_intro": { "file": "yo/consent_intro.m4a", "speaker": "Tajudeen Rilwan", "version": 1 },
-    "consent_a": { "file": "yo/consent_a.m4a", "speaker": "Tajudeen Rilwan", "version": 1 }
+    "consent_intro": { "file": "yo/consent_intro.m4a", "speaker": "Ayoola Damisile", "version": 1 },
+    "consent_a": { "file": "yo/consent_a.m4a", "speaker": "Ayoola Damisile", "version": 1 }
   }
 }
 ```

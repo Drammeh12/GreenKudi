@@ -162,7 +162,7 @@
   }
   const TEAM = [
     { name: "Drammeh Saleem Bashir", role: "Team lead, research and data" },
-    { name: "Tajudeen Rilwan", role: "Engineering" },
+    { name: "Ayoola Damisile", role: "Engineering" },
     { name: "Jennifer Madu", role: "Data analysis" },
   ];
 
