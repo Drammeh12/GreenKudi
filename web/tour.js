@@ -20,7 +20,7 @@
     return [
       {
         title: "Welcome", pose: "wave",
-        say: "Hello, and welcome to GreenKudi, Green Finance Intelligence. Kudi means money. GreenKudi helps lenders find the small businesses that use resources well but are being left out of finance, and lend to them first. Let me show you how.",
+        say: "Welcome to GreenKudi. Kudi means money. We help lenders find small businesses that use resources well, but are left out of finance.",
         async build(screen, api) {
           const hero = el("div", { class: "ls-hero" }, el("img", { class: "gk-word", src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" }), el("p", { text: "Green Finance Intelligence" }), hidden(el("div", { class: "ls-toast", text: "Money that grows business, not waste" })));
           screen.append(hero); await api.wait(1500); await api.reveal(hero.lastChild);
@@ -28,7 +28,7 @@
       },
       {
         title: "The problem", pose: "think",
-        say: "Lenders ask one question: can this business pay me back? They never ask a second one: does it waste resources, or use them well? So careful businesses, like a trader who reuses crates or a shop that saves energy, get turned away, while wasteful ones keep getting money.",
+        say: "Lenders ask only one question: can this business pay me back? They never ask: does it waste resources, or use them well? So careful traders get turned away.",
         async build(screen, api) {
           const a = hidden(row("a", "Lender asks", "Can you repay?", "Yes", "g")), b = hidden(row("r", "Lender never asks", "Do you waste food, fuel, materials?", "Never", "r"));
           screen.append(bar("The problem"), body(el("div", { class: "ls-h", text: "One question, not two" }), a, b));
@@ -37,7 +37,7 @@
       },
       {
         title: "Real data", pose: "point",
-        say: "GreenKudi is built on real public data. The World Bank Enterprise Survey of Nigeria, 2025, which interviewed 1,043 Nigerian firms. The same survey in 164 countries, so Nigeria is compared fairly. The IMF Financial Access Survey, and the World Bank's Global Findex 2025.",
+        say: "GreenKudi is built on real public data: the World Bank Enterprise Survey of Nigeria 2025, with 1,043 firms, the same survey in 164 countries, the IMF and Global Findex.",
         async build(screen, api) {
           const items = [["g", "Enterprise Survey, Nigeria 2025", "1,043 firms"], ["g", "Enterprise Surveys, 164 economies", "2021 to 2026"], ["c", "IMF Financial Access Survey", "Branches, ATMs, mobile money"], ["c", "Global Findex 2025", "Adults' accounts and borrowing"]].map(([d, t, m]) => hidden(row(d, t, m)));
           screen.append(bar("Our data"), body(el("div", { class: "ls-h", text: "Where the numbers come from" }), ...items));
@@ -46,7 +46,7 @@
       },
       {
         title: "The honesty check", pose: "think",
-        say: "Before we call anything green, we test it. Owning a generator looks like a green answer, but in Nigeria firms buy generators because the grid fails. Power outages alone explain about half of it, so it measures the grid, not care. We remove it. Energy-saving measures and monitoring emissions pass the test, so we keep them.",
+        say: "Before we call anything green, we test it. Owning a generator looks green, but power outages alone explain half of it. It measures the grid, not care, so we remove it.",
         async build(screen, api) {
           const l = log();
           screen.append(bar("Honesty check"), body(el("div", { class: "ls-h", text: "Is green really green?" }), l));
@@ -56,7 +56,7 @@
       },
       {
         title: "Two scores", pose: "point",
-        say: "Every country gets two scores. A Green Score, from the honest green signs, and a Finance Score, from how many firms get bank credit. Nigeria scores 79 on green: 41 percent of its firms adopted energy-saving measures. But only 26 on finance: just 21 percent have a bank loan. Nigeria is green, but excluded.",
+        say: "Every country gets a Green Score and a Finance Score. Nigeria scores 79 on green: 41% of firms save energy. But only 26 on finance: just 21% have a loan. Green, but excluded.",
         async build(screen, api) {
           const g = hidden(meter("Green Score", 79)), f = hidden(meter("Finance Score", 26, true)), t = hidden(el("div", { class: "ls-toast", text: "Nigeria: green but excluded" }));
           screen.append(bar("Nigeria", "2025"), body(el("div", { class: "ls-h", text: "Nigeria" }), g, f, t));
@@ -65,7 +65,7 @@
       },
       {
         title: "The dashboard", pose: "point",
-        say: "On the dashboard, a lender sees Africa at a glance, each country coloured by its group, and a ranked list of where to lend first: green businesses that banks are leaving out. Malawi, Tanzania, Nigeria, Zimbabwe and Uganda are near the top.",
+        say: "On the dashboard, a lender sees Africa at a glance, and a ranked list of where to lend first.",
         async build(screen, api) {
           const list = [["Malawi", "84"], ["Tanzania", "79"], ["Nigeria", "76"], ["Zimbabwe", "76"], ["Uganda", "75"]].map(([c, o], i) => hidden(row("g", `${i + 1}. ${c}`, "Green but excluded", o, "g")));
           screen.append(bar("Where to lend"), body(el("div", { class: "ls-h", text: "Lend here first" }), ...list));
@@ -74,7 +74,7 @@
       },
       {
         title: "One trader", pose: "point",
-        say: "Then the field screen. A loan officer in the market asks Mama Bisi a few questions. Does she save energy? How much of her stock spoils? Does she keep records? She saves energy, wastes little and reuses her crates, but has no account and no loan. GreenKudi gives her a Green Score of 70, Finance readiness of 36, and a clear recommendation: a green starter loan, with help to open an account and keep records.",
+        say: "In the market, a loan officer asks Mama Bisi a few questions. She saves energy and wastes little, but has no loan. GreenKudi gives her a Green Score of 70, and a clear next step: a green starter loan.",
         async build(screen, api) {
           const go = btn("Screen Mama Bisi");
           screen.append(bar("Field screen"), body(el("div", { class: "ls-h", text: "Mama Bisi, Mile 12" }), row("g", "Saves energy", "Efficient bulbs", "Yes", "g"), row("g", "Waste", "Under 5% of stock", "Low", "g"), row("g", "Reuses crates", "Every week", "Yes", "g"), row("a", "Bank account", "Saves in ajo instead", "No", "a"), go));
@@ -85,7 +85,7 @@
       },
       {
         title: "Her language", pose: "point",
-        say: "What if Mama Ngozi speaks only Igbo, and the officer speaks only English? Our own people record our questions once in each language: Pidgin, Yoruba, Igbo and Hausa. In the market, the officer taps play. Mama Ngozi taps yes or no herself, to agree to be recorded, and to help teach the app her language. Back in the office, a colleague who speaks Igbo writes her answers in English and checks her yes. If she said no, her recordings are deleted. Every checked recording helps us build our own model for Nigerian languages.",
+        say: "If she speaks only Igbo, Yoruba, Hausa or Pidgin, the officer taps play, and she hears our recorded question in her own language. She gives her own consent, and with it, her answers help us build our own Nigerian-language model.",
         async build(screen, api) {
           const langs = hidden(el("div", { class: "gk-langs" }, ["English", "Pidgin", "Yorùbá", "Igbo", "Hausa"].map((l) => el("span", { class: l === "Igbo" ? "on" : "", text: l }))));
           const play = btn("▶ Play the question in Igbo");
@@ -99,7 +99,7 @@
       },
       {
         title: "Why it matters", pose: "cheer",
-        say: "Where more firms get credit, more firms save energy: across 162 countries the two rise together. GreenKudi helps lenders put money where it grows businesses and cuts waste, for SDG 12, responsible consumption and production. Built by Team Bash Wolves. Thank you for watching.",
+        say: "Across 162 countries, where more firms get credit, more firms save energy. GreenKudi puts money where it grows businesses and cuts waste, for SDG 12. Built by Team Bash Wolves.",
         async build(screen, api) {
           const hero = el("div", { class: "ls-hero" }, el("img", { class: "gk-word", src: "assets/greenkudi-wordmark-white.png", alt: "GreenKudi" }), el("p", { text: "Built by Team Bash Wolves" }), hidden(el("div", { class: "ls-toast", text: "Lend green. Grow business. Waste less." })));
           screen.append(hero); await api.wait(1200); await api.reveal(hero.lastChild);
