@@ -314,7 +314,7 @@
   // ---------- the app shell ----------
   function shell(active, content, title, sub, extra) {
     const me = session();
-    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/traders", "Traders"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
+    const nav = [["#/dashboard", "Dashboard"], ["#/where", "Where to lend"], ["#/agent", "Field screen"], ["#/traders", "Traders"], ["#/statements", "Statements"], ["#/translate", "To translate"], ["#/voices", "Our voices"], ["#/method", "Method"]];
     // On phones the menu scrolls sideways: keep where it was, so the button just tapped stays in view.
     const oldSide = root.querySelector(".side");
     const keepX = oldSide ? oldSide.scrollLeft : 0;
@@ -474,7 +474,15 @@
         h("div", { class: "grid g2" }, scoreCard("Accuracy gain over guessing", Math.round((1 - D.model.mae / D.model.mae_baseline) * 100), "", `Error ${D.model.mae} points vs ${D.model.mae_baseline}`),
           h("div", { class: "score" }, h("div", { class: "lab", text: "Held-out R²" }), h("b", { text: D.model.r2 }), h("div", { class: "note", text: `Spread ${D.model.r2_sd}, ${D.model.n} economies` }))),
         h("p", { class: "small", style: "margin-top:12px" }, "Finance and green go together: Spearman ", h("b", { text: D.link.rho }), " across ", D.link.n, " economies, ", h("b", { text: D.link.rho_partial }), " after removing power and weather conditions."),
-        h("p", { class: "small" }, h("a", { href: "#/data", text: "Every source and every limit" }))));
+        h("p", { class: "small" }, h("a", { href: "#/data", text: "Every source and every limit" }))),
+      h("div", { class: "card span2" }, h("h2", { text: "Reading a POS or bank statement" }), h("p", { class: "sub", text: "For traders with no collateral and no credit history: what their own sales records show." }),
+        h("ul", { class: "why" },
+          h("li", { text: "The statement is read on the officer's device. It is never uploaded; only the summary is kept." }),
+          h("li", { text: "We rebuild the transaction table from the PDF, with or without column headings, and check that the balances add up line by line. If they do not, the statement may have been edited." }),
+          h("li", { text: "Clear rules give points: how long the statement covers, how steady money in is, how many days she trades, how much comes from POS or card sales, whether she spends less than she earns, other loans, betting, failed payments and the usual balance." }),
+          h("li", { text: "The result is a range, not one number. It is wider when the statement is short. The repayment guide is 8% to 15% of her monthly money in, less what she already repays other lenders." }),
+          h("li", { text: "A human officer must approve, decline or ask for more, with a written reason. Their name is saved with the decision." })),
+        h("p", { class: "small muted", style: "margin-top:10px", text: "Limit: the rules are not yet tested against real repayment records. A pilot with a lender would let us check and tune them. Until then, treat the range as a guide." })));
     shell("#/method", content, "Method", "How the scores are made, and how far to trust them.");
   }
 
@@ -695,6 +703,7 @@
       l.unshift({ id: traderId, name: a.name || "Trader", place: a.place, type: a.type, G: r.G, F: r.F, title, lang: st.lang, consentA: st.A, consentB: st.B, seen, recordings: st.n, officer: me.name, at: new Date().toISOString(), answers });
       store.set("gk_screens", l.slice(0, 500));
       (await V.forTrader(traderId)).forEach((x) => V.updateRecording(x.id, { traderName: a.name || "Trader" }));
+      sessionStorage.setItem("gk_stmt_next", traderId);
       agentPage();
     };
     const listSaved = () => { const l = store.get("gk_screens", []); saved.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent screenings" }), h("p", { class: "sub" }, "Kept in this browser. Compare, decide and download them on the ", h("a", { href: "#/traders", text: "Traders page" }), ". Recordings wait on the To translate page."),
@@ -705,13 +714,131 @@
         h("tbody", {}, l.map((x) => h("tr", {}, h("td", { text: `${x.name}${x.place ? `, ${x.place}` : ""}` }), h("td", { text: x.lang ? V.langName(x.lang) : "English" }), h("td", { class: "num", text: x.G }), h("td", { class: "num", text: x.F }), h("td", { class: "num", text: x.recordings || 0 }), h("td", { text: x.title }))))))) : ""); };
     form.addEventListener("input", draw); form.addEventListener("change", draw);
     const content = h("div", {}, consent, h("div", { class: "agent", style: "margin-top:16px" }, h("div", { class: "card" }, h("h2", { text: "2. Ask the questions" }), h("p", { class: "sub", text: "Play each question in her language, or ask it yourself. Tap her answers; she can point at them. The scores update as you go." }), form), result), saved);
+    const nextId = sessionStorage.getItem("gk_stmt_next");
+    if (nextId) {
+      sessionStorage.removeItem("gk_stmt_next");
+      const who = store.get("gk_screens", []).find((t) => t.id === nextId);
+      if (who) content.prepend(h("div", { class: "card nextstep", style: "margin-bottom:16px" }, h("b", { text: `${who.name} is saved.` }), " Does she have a POS or bank statement? ",
+        h("a", { href: "#/statements", onclick: () => sessionStorage.setItem("gk_stmt_for", who.id), text: "Read her statement" }), " to add a risk range from her real sales."));
+    }
     shell("#/agent", content, "Field screen", "For loan officers and field agents: talk to a trader in her language and score her in a few minutes.");
     sync(); showCount(); draw(); listSaved();
   }
 
+  // ---------- statements: read a POS or bank statement, give a fair risk range, the officer signs off ----------
+  function statementsPage() {
+    const S = window.GKStatement, me = session();
+    const N = S.naira;
+    const st = { file: null, result: null, used: null, error: "", busy: false, decision: null };
+    const screens = () => store.get("gk_screens", []);
+    const pick = h("select", { class: "in" },
+      h("option", { value: "", text: "Someone not screened yet" }),
+      screens().map((x) => h("option", { value: x.id, text: `${x.name}${x.place ? `, ${x.place}` : ""}` })));
+    const want = sessionStorage.getItem("gk_stmt_for");
+    if (want) { pick.value = want; sessionStorage.removeItem("gk_stmt_for"); }
+    const newName = h("input", { class: "in", placeholder: "Trader's name", value: "" });
+    const nameRow = h("label", { class: "f" }, "Trader's name", newName);
+    const syncPick = () => { nameRow.hidden = !!pick.value; };
+    pick.addEventListener("change", () => { syncPick(); draw(); });
+    const fileIn = h("input", { type: "file", accept: ".pdf,.csv,application/pdf,text/csv", class: "in" });
+    const status = h("p", { class: "small muted", style: "margin-top:8px" });
+    const out = h("div", {});
+
+    async function run(getData, label) {
+      st.busy = true; st.error = ""; st.result = null; st.decision = null; status.textContent = `Reading ${label}…`; draw();
+      try {
+        const r = await getData();
+        st.result = S.analyse(r.txns, { source: r.source, pages: r.pages });
+        st.used = r.used; st.file = label;
+        status.textContent = `Read ${st.result.count} transactions from ${label}${r.pages ? ` (${r.pages} page${r.pages === 1 ? "" : "s"})` : ""}.`;
+      } catch (e) {
+        st.error = (e && e.message) || "We could not read this file.";
+        status.textContent = "";
+      }
+      st.busy = false; draw();
+    }
+    fileIn.addEventListener("change", () => { const f = fileIn.files && fileIn.files[0]; if (f) run(() => S.readFile(f), f.name); });
+    const example = () => run(async () => S.readCSVText(S.exampleCSV()), "the example statement (made up: a food trader with a POS, 6 months)");
+
+    const who = () => { const x = screens().find((t) => t.id === pick.value); return x || null; };
+    const box = (label, value, note) => h("div", { class: "score" }, h("div", { class: "lab", text: label }), h("b", { class: "stv", text: value }), note ? h("div", { class: "note", text: note }) : null);
+    const bandCls = (b) => (b === "Lower risk" ? "ok" : b === "Higher risk" || b === "Check the statement first" ? "bad" : b === "Medium risk" ? "gold" : "");
+
+    function draw() {
+      const r = st.result, x = who();
+      if (st.error) { out.replaceChildren(h("div", { class: "card" }, h("h2", { text: "We could not read this statement" }), h("p", { text: st.error }), h("p", { class: "small muted", text: "Best: the PDF the bank or POS app sends by email, or a CSV export. Photos and scans cannot be read yet." }))); return; }
+      if (!r) { out.replaceChildren(); return; }
+      const signOff = h("div", { class: "card", style: "margin-top:14px" });
+      const note = h("textarea", { class: "in", rows: "3", placeholder: "Your reason, in a sentence or two. Required." });
+      const msg = h("p", { class: "small", style: "margin-top:8px" });
+      const decide = (status) => {
+        if (!note.value.trim()) { msg.textContent = "Write your reason first. Every decision needs a human reason."; msg.className = "small bad"; return; }
+        const name = x ? x.name : (newName.value.trim() || "Trader");
+        const rec = { id: `st-${Date.now().toString(36)}`, traderId: x ? x.id : null, name, place: x ? x.place : "", file: st.file,
+          summary: Object.assign({}, r, { factors: r.factors }),
+          decision: { status, note: note.value.trim(), by: me.name || "Officer", org: me.org || "", at: new Date().toISOString() } };
+        const all = store.get("gk_statements", []); all.unshift(rec); store.set("gk_statements", all.slice(0, 300));
+        if (x) { const l = screens(); const t = l.find((y) => y.id === x.id); if (t) { t.statement = { band: r.band, low: r.low, high: r.high, score: r.score, enough: r.enough, monthlyIn: r.monthlyIn, repayLow: r.repayLow, repayHigh: r.repayHigh, from: r.from, to: r.to, decision: rec.decision }; store.set("gk_screens", l); } }
+        st.decision = rec.decision; draw(); listRecent();
+      };
+      if (st.decision) {
+        signOff.append(h("h2", { text: "Signed off" }), h("p", {}, h("span", { class: `chip ${st.decision.status === "approve" ? "ok" : st.decision.status === "decline" ? "bad" : "gold"}`, text: SIGN[st.decision.status] }), ` by ${st.decision.by}, ${new Date(st.decision.at).toLocaleString("en-GB")}.`), h("p", { class: "small", text: `Reason: ${st.decision.note}` }),
+          x ? h("p", { class: "small" }, "Saved on her record. See it on the ", h("a", { href: "#/traders", text: "Traders page" }), ".") : null);
+      } else {
+        signOff.append(h("h2", { text: "Your decision" }), h("p", { class: "sub", text: "GreenKudi only gives a range. You decide, and your name and reason are saved with it." }),
+          h("label", { class: "f" }, "Reason", note),
+          h("div", { class: "btns", style: "margin-top:10px" },
+            h("button", { class: "btn leaf small", type: "button", onclick: () => decide("approve") }, "Approve"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => decide("more") }, "Ask for more documents"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => decide("decline") }, "Decline")), msg);
+      }
+      out.replaceChildren(
+        h("div", { class: "card result stresult" },
+          h("div", { class: "trhead" }, h("h2", { text: x ? x.name : (newName.value.trim() || "This trader") }), h("span", { class: `chip ${bandCls(r.band)}`, text: r.band })),
+          h("p", { class: "sub", text: `${r.from} to ${r.to} (${r.months} months, ${r.count} transactions). Read from ${r.source}.` }),
+          h("div", { class: "reco" }, h("b", { text: r.enough ? `Risk score ${r.low} to ${r.high} out of 100` : r.doubtful ? "Check the statement first" : "Not enough to judge yet" }),
+            r.enough ? `Higher is safer. The range is wider when the statement is short. She could likely repay about ${N(r.repayLow)} to ${N(r.repayHigh)} a month${r.monthlyLoan ? ", after what she already pays other lenders" : ""}.` : r.doubtful ? "The balances on this statement do not add up, so it may have been edited. Get the statement straight from the bank or POS app (for example, sent to your email) and read it again." : "Ask for at least one full month, and ideally 3 to 6 months, of statements."),
+          h("div", { class: "grid g3 stboxes", style: "gap:10px;margin-top:12px" },
+            box("Money in, a month", N(r.monthlyIn)), box("Money out, a month", N(r.monthlyOut)),
+            box("Days with sales", `${r.activeDays}%`),
+            box("From POS or card", `${r.posShare}%`),
+            box("Other loans, a month", r.monthlyLoan ? N(r.monthlyLoan) : "None seen"),
+            box("Balances add up", r.balancesAddUp === null ? "No balances" : `${r.balancesAddUp}% of lines`, r.balancesAddUp !== null && r.balancesAddUp < 80 ? "Check the statement is real" : null)),
+          h("h3", { style: "margin-top:16px", text: "Why" }),
+          h("ul", { class: "why stwhy" }, r.factors.map((f) => h("li", { class: f.kind }, h("b", { text: f.p > 0 ? `+${f.p}` : f.p < 0 ? `${f.p}` : "note" }), ` ${f.why}`))),
+          x ? h("div", { class: "stalso" }, h("h3", { text: "With her field screen" }),
+            h("div", { class: "scores" }, scoreCard("Green Score", x.G), scoreCard("Finance readiness", x.F, "fin")),
+            h("p", { class: "small", text: `Field screen: ${x.title}.` })) : null,
+          h("p", { class: "tiny muted", style: "margin-top:12px", text: "Read on this device: the statement was not uploaded anywhere, and only this summary is kept. These are clear rules, not yet tested against real repayment records, so this is a guide for the officer, not a credit decision. Gender, age, religion and ethnicity are never used." })),
+        signOff);
+    }
+
+    const recent = h("div", {});
+    function listRecent() {
+      const l = store.get("gk_statements", []);
+      recent.replaceChildren(l.length ? h("div", { class: "card", style: "margin-top:16px" }, h("h2", { text: "Recent statement checks" }),
+        h("div", { class: "scroll" }, h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Trader", "Period", "Range", "Money in, a month", "Decision", "By"].map((t) => h("th", { text: t })))),
+          h("tbody", {}, l.map((s) => h("tr", {}, h("td", { text: s.name }), h("td", { text: `${s.summary.from} to ${s.summary.to}` }), h("td", { text: s.summary.enough ? `${s.summary.band}, ${s.summary.low} to ${s.summary.high}` : s.summary.band }),
+            h("td", { class: "num", text: N(s.summary.monthlyIn) }), h("td", { text: SIGN[s.decision.status] }), h("td", { text: s.decision.by }))))))) : "");
+    }
+
+    const intro = h("div", { class: "card" },
+      h("h2", { text: "Read her POS or bank statement" }),
+      h("p", { class: "sub", text: "Many traders have no collateral and no credit history, but their POS and bank statements show how their business really runs. Add one and GreenKudi turns it into a fair risk range, with every reason shown." }),
+      h("div", { class: "grid g2", style: "gap:10px;align-items:end" }, h("label", { class: "f" }, "Whose statement", pick), nameRow),
+      h("label", { class: "f", style: "margin-top:10px" }, "Statement (PDF or CSV, ideally 3 to 6 months)", fileIn),
+      h("div", { class: "btns", style: "margin-top:10px" }, h("button", { class: "btn ghost small", type: "button", onclick: example }, "Try the example statement")),
+      status,
+      h("p", { class: "tiny muted", text: "Works with most Nigerian bank and POS statements (OPay, Moniepoint, PalmPay and the banks), with or without column headings. The file stays on this device." }));
+    shell("#/statements", h("div", {}, intro, h("div", { style: "margin-top:16px" }, out), recent), "Statements", "Turn a trader's POS or bank statement into a fair, explainable risk range. A human officer signs off every decision.");
+    syncPick(); listRecent();
+  }
+  const SIGN = { approve: "Approved", decline: "Declined", more: "Asked for more documents" };
+
   // ---------- traders: every respondent, their answers and scores; compare, decide, download ----------
   const ansLabel = (k, v) => { const q = QS.find((x) => x.k === k); const o = q && q.o.find(([val]) => val === v); return o ? o[1] : v ? v : "Not recorded"; };
   const DECISIONS = { fund: "Fund", decline: "Decline", later: "Screen again later" };
+  const statementText = (x) => { const t = x.statement; if (!t) return "Not read"; const r = t.enough ? `${t.band}, ${t.low} to ${t.high}` : t.band || "Not enough to judge"; return t.decision ? `${r}; ${SIGN[t.decision.status]} by ${t.decision.by}` : r; };
   const decisionText = (x) => x.decision ? `${DECISIONS[x.decision.status]} (${x.decision.by}, ${new Date(x.decision.at).toLocaleDateString("en-GB")})` : "Not decided";
   const EXAMPLES = [
     { name: "Mama Bisi (example)", place: "Mile 12, Lagos", type: "Food trader", lang: "yo", answers: BISI },
@@ -719,9 +846,9 @@
     { name: "Baba Musa (example)", place: "Mile 12, Lagos", type: "Food trader", lang: "ha", answers: { account: "no", phone: "basic", records: "no", invested: "no", years: "2", saves: "no", registered: "no", energy: "no", tracks: "no", waste: "31", reuse: "no", generator: "yes" } },
   ];
   function tradersCSV(list) {
-    const head = ["Screened on", "Trader", "Business", "Market or LGA", "Language", "Officer", "Green Score", "Finance readiness", "Recommendation", "Decision", "Permission to record", "Permission to teach the app", "Seen by the officer", "Recordings", ...QS.map((q) => q.q)];
+    const head = ["Screened on", "Trader", "Business", "Market or LGA", "Language", "Officer", "Green Score", "Finance readiness", "Recommendation", "Decision", "Permission to record", "Permission to teach the app", "Seen by the officer", "Recordings", "Statement risk range", "Statement money in a month", "Statement repayment guide a month", ...QS.map((q) => q.q)];
     const rows = list.map((x) => [new Date(x.at).toLocaleString("en-GB"), x.name, x.type, x.place, window.GKVoice.langName(x.lang || "en"), x.officer || "", x.G, x.F, x.title, decisionText(x),
-      x.consentA || "not asked", x.consentB || "not asked", (x.seen || []).join("; "), x.recordings || 0, ...QS.map((q) => x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded")]);
+      x.consentA || "not asked", x.consentB || "not asked", (x.seen || []).join("; "), x.recordings || 0, statementText(x), x.statement ? x.statement.monthlyIn : "", x.statement && x.statement.enough ? `${x.statement.repayLow} to ${x.statement.repayHigh}` : "", ...QS.map((q) => x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded")]);
     return window.GKExport.csv([head, ...rows]);
   }
   function tradersPDF(list) {
@@ -741,6 +868,7 @@
       P.gap(6);
       P.text(x.title, { size: 11.5, bold: true });
       P.text(`Decision: ${decisionText(x)}`, { size: 10 });
+      if (x.statement) P.text(`Statement (${x.statement.from} to ${x.statement.to}): ${statementText(x)}. Money in about N${Number(x.statement.monthlyIn).toLocaleString("en-NG")} a month.${x.statement.enough ? ` Could likely repay N${Number(x.statement.repayLow).toLocaleString("en-NG")} to N${Number(x.statement.repayHigh).toLocaleString("en-NG")} a month.` : ""}`, { size: 10 });
       P.text(`Permissions: record her answers: ${x.consentA || "not asked"}; teach the app her language: ${x.consentB || "not asked"}. Recordings: ${x.recordings || 0}.`, { size: 10 });
       P.text(`Seen by the officer: ${(x.seen || []).length ? x.seen.join(", ") : "nothing checked (her word only)"}`, { size: 10 });
       P.rule();
@@ -779,6 +907,7 @@
             h("b", { text: x.name }), h("span", { class: "muted small", text: `${x.type || ""}${x.place ? `, ${x.place}` : ""}. ${V.langName(x.lang || "en")}.` })),
           h("div", { class: "trscores" }, h("span", { class: "chip ok", text: `Green ${x.G}` }), h("span", { class: "chip gold", text: `Finance ${x.F}` }))),
         h("p", { class: "small", style: "margin:8px 0 0" }, h("b", { text: x.title }), x.decision ? h("span", { class: `chip ${x.decision.status === "fund" ? "ok" : x.decision.status === "decline" ? "bad" : ""}`, style: "margin-left:8px", text: decisionText(x) }) : null),
+        x.statement ? h("p", { class: "small", style: "margin:6px 0 0" }, h("span", { class: `chip ${x.statement.band === "Lower risk" ? "ok" : x.statement.band === "Higher risk" ? "bad" : "gold"}`, text: `Statement: ${statementText(x)}` })) : null,
         isOpen ? h("div", { class: "trdetail" },
           h("table", { class: "t" }, h("tbody", {}, QS.map((q) => h("tr", {}, h("td", { text: q.q }), h("td", { class: "ans", text: x.answers ? ansLabel(q.k, x.answers[q.k]) : "Not recorded" }))))),
           h("p", { class: "tiny muted", style: "margin-top:8px", text: `Permissions: record ${x.consentA || "not asked"}, teach the app ${x.consentB || "not asked"}. Recordings: ${x.recordings || 0}. Seen by the officer: ${(x.seen || []).length ? x.seen.join(", ") : "nothing checked"}. Screened ${new Date(x.at).toLocaleString("en-GB")}${x.officer ? ` by ${x.officer}` : ""}.` }),
@@ -786,6 +915,7 @@
             h("button", { class: "btn leaf small", type: "button", onclick: () => decide(x.id, "fund") }, "Fund"),
             h("button", { class: "btn ghost small", type: "button", onclick: () => decide(x.id, "later") }, "Screen again later"),
             h("button", { class: "btn ghost small", type: "button", onclick: () => decide(x.id, "decline") }, "Decline"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => { sessionStorage.setItem("gk_stmt_for", x.id); location.hash = "#/statements"; } }, x.statement ? "Read a new statement" : "Read her statement"),
             h("button", { class: "btn ghost small", type: "button", onclick: () => X.save(`greenkudi-${x.name.replace(/[^A-Za-z0-9]+/g, "-")}-${stamp()}.pdf`, tradersPDF([x])) }, "Download PDF"))) : null);
     }
     function compare(sel) {
@@ -822,7 +952,7 @@
               h("button", { class: "btn leaf small", type: "button", disabled: shown.length ? null : true, onclick: () => X.save(`greenkudi-traders-${stamp()}.csv`, tradersCSV(shown)) }, "Download CSV"),
               h("button", { class: "btn ghost small", type: "button", disabled: shown.length ? null : true, onclick: () => X.save(`greenkudi-traders-${stamp()}.pdf`, tradersPDF(shown)) }, "Download PDF"))),
           h("p", { class: "small muted", style: "margin-top:10px", text: `${counts.all} trader${counts.all === 1 ? "" : "s"} screened, ${counts.prio} marked priority, ${counts.fund} funded. Tick two or three to compare them side by side.` })),
-        compare(sel),
+        compare(sel) || "",
         shown.length ? h("div", { class: "grid", style: "gap:10px" }, shown.map(card))
           : h("div", { class: "card" }, h("p", { text: "No traders yet. Screen traders on the Field screen and they appear here." }),
             h("div", { class: "btns" }, h("a", { class: "btn leaf small", href: "#/agent", text: "Open the field screen" }), h("button", { class: "btn ghost small", type: "button", onclick: addExamples }, "Add three example traders"))),
@@ -951,7 +1081,7 @@
   }
 
   // ---------- router ----------
-  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/traders": tradersPage, "#/voices": voicesPage, "#/translate": translatePage, "#/method": methodPage };
+  const PRIVATE = { "#/dashboard": dashboard, "#/where": wherePage, "#/agent": agentPage, "#/traders": tradersPage, "#/statements": statementsPage, "#/voices": voicesPage, "#/translate": translatePage, "#/method": methodPage };
   const PUBLIC = { "#/": landing, "": landing, "#/about": aboutPage, "#/data": dataPage, "#/impact": impactPage, "#/signin": () => authPage("in"), "#/signup": () => authPage("up") };
   function route() {
     hideTip();

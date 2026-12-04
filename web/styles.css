@@ -281,3 +281,18 @@ footer.foot .sp { flex: 1; }
 table.cmp td, table.cmp th { vertical-align: top; }
 table.cmp tr.hl td { font-weight: 700; color: var(--forest); }
 @media (max-width: 560px) { .trader .trtop { flex-wrap: wrap; } .trader .trscores { width: 100%; justify-content: flex-start; padding-left: 30px; } .trdetail td.ans { white-space: normal; } }
+
+/* Statements: reading a POS or bank statement */
+.stboxes .score b.stv { font-size: 22px; }
+.stwhy { list-style: none; padding-left: 0; }
+.stwhy li { padding: 6px 0; border-bottom: 1px solid #eef1ef; }
+.stwhy li b { display: inline-block; min-width: 44px; font-variant-numeric: tabular-nums; }
+.stwhy li.good b { color: #167000; }
+.stwhy li.bad b { color: var(--red); }
+.stwhy li.warn b { color: #8a6214; }
+.stwhy li.info b { color: var(--muted); font-weight: 600; }
+.stalso { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eef1ef; }
+.nextstep { background: var(--leaf-soft); }
+p.bad { color: var(--red); }
+.result.stresult { position: static; }
+@media (max-width: 960px) { .grid.g3.stboxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stboxes .score { padding: 12px; } .stboxes .score b.stv { font-size: 19px; } }
